@@ -21,11 +21,23 @@
   --moon:#eef3ee; --mist:#a7bbb5;
   --jade:#7fd1b9; --jade-deep:#2f7d6d;
   --seal:#c8402f;
+  --text2:#cddbd5; --amber:#e8c27a; --up:#7fd1b9; --down:#e07a6a;
+  --mini:rgba(13,27,31,.92); --glow:#1f3e44;
   --serif:"Noto Serif","Noto Serif SC",Georgia,serif;
   --sans:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --pad:18px;
   --top:env(safe-area-inset-top,0px);
   --bot:env(safe-area-inset-bottom,0px);
+}
+
+:root[data-theme="light"]{
+  color-scheme:light;
+  --ink:#f2f6f2; --ink-2:#ffffff; --ink-3:#e1eae5;
+  --line:rgba(18,38,42,.14);
+  --moon:#12262a; --mist:#5a716b;
+  --jade:#1f8a73; --jade-deep:#2f7d6d;
+  --text2:#2d4a47; --amber:#9a6a00; --up:#1c7f68; --down:#b83a2b;
+  --mini:rgba(242,246,242,.92); --glow:#d3e6dd;
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html{
@@ -35,7 +47,7 @@ html{
 }
 body{
   font-family:var(--sans);font-size:16px;line-height:1.5;color:var(--moon);
-  background:radial-gradient(120% 50% at 50% -8%,#1f3e44 0%,transparent 62%),var(--ink);
+  background:radial-gradient(120% 50% at 50% -8%,var(--glow) 0%,transparent 62%),var(--ink);
   min-height:100vh;min-height:100dvh;
   overscroll-behavior-y:none;
   padding:var(--top) env(safe-area-inset-right,0px) calc(var(--bot) + 36px) env(safe-area-inset-left,0px);
@@ -47,7 +59,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-
 .mini{
   position:fixed;left:0;right:0;top:0;z-index:20;
   padding:calc(var(--top) + 8px) var(--pad) 8px;
-  background:rgba(13,27,31,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  background:var(--mini);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
   border-bottom:1px solid var(--line);
   transform:translateY(-110%);transition:transform .25s ease;
 }
@@ -62,6 +74,13 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-
 /* header */
 header{padding:16px 0 0;display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
 h1{font-family:var(--serif);font-weight:700;font-size:24px;line-height:1.2}
+.hr{display:flex;align-items:center;gap:10px}
+.theme{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--ink-2);border:1px solid var(--line);color:var(--moon)}
+.theme svg{width:20px;height:20px}
+.theme .sun{display:none}
+:root[data-theme="light"] .theme .sun{display:block}
+:root[data-theme="light"] .theme .moon{display:none}
+.theme:focus-visible{outline:2px solid var(--jade);outline-offset:2px}
 .date{font-size:13px;line-height:1.35;color:var(--mist);text-align:right;white-space:nowrap}
 
 /* dial */
@@ -82,7 +101,7 @@ h1{font-family:var(--serif);font-weight:700;font-size:24px;line-height:1.2}
 .now::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--accent,var(--jade))}
 .now small{font-size:13px;color:var(--mist)}
 .now h2{font-family:var(--serif);font-size:22px;line-height:1.3;margin:2px 0 6px}
-.now p{font-size:15px;color:#cddbd5}
+.now p{font-size:15px;color:var(--text2)}
 .next{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:2px;font-size:14px;color:var(--mist)}
 .next b{color:var(--moon);font-weight:500}
 
@@ -115,9 +134,9 @@ h1{font-family:var(--serif);font-weight:700;font-size:24px;line-height:1.2}
 .title{display:block;font-size:16px;font-weight:500;line-height:1.35}
 .item.done .title{text-decoration:line-through;text-decoration-color:rgba(167,187,181,.6);color:var(--mist)}
 .meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:3px;font-size:13px;color:var(--mist)}
-.bell{display:inline-flex;align-items:center;gap:4px;color:#e8c27a}
+.bell{display:inline-flex;align-items:center;gap:4px;color:var(--amber)}
 .bell svg{width:13px;height:13px}
-.desc{display:none;font-size:15px;color:#c8d8d2;margin-top:8px}
+.desc{display:none;font-size:15px;color:var(--text2);margin-top:8px}
 .item.open .desc{display:block}
 .chk{width:44px;height:48px;display:grid;place-items:center;border-radius:16px;margin-top:6px}
 .chk span{width:28px;height:28px;border-radius:50%;border:2px solid var(--mist);display:grid;place-items:center;color:transparent;transition:background .15s,border-color .15s}
@@ -140,12 +159,12 @@ h1{font-family:var(--serif);font-weight:700;font-size:24px;line-height:1.2}
 .grow{padding:11px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
 .grow .n{font-size:14.5px;font-weight:500;line-height:1.35;min-width:0}
 .grow .v{text-align:right;font-size:15px;font-weight:600}
-.grow .v.buy{color:#e8c27a}
+.grow .v.buy{color:var(--amber)}
 .grow .v.sell{color:var(--jade)}
 .grow .v small{display:block;font-size:11.5px;font-weight:500}
-.grow .v small.up{color:#7fd1b9}
-.grow .v small.down{color:#e07a6a}
-.gold-msg{font-size:14px;color:#cddbd5;padding:12px 0 4px;border-top:1px solid var(--line);margin-top:12px}
+.grow .v small.up{color:var(--up)}
+.grow .v small.down{color:var(--down)}
+.gold-msg{font-size:14px;color:var(--text2);padding:12px 0 4px;border-top:1px solid var(--line);margin-top:12px}
 .gold-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);margin-top:2px}
 .gold-foot button,.gold-foot a{min-height:44px;display:inline-flex;align-items:center;font-size:14px;color:var(--mist);text-decoration:underline}
 .gold-foot a:focus-visible,.gold-foot button:focus-visible,.gold .rf:focus-visible{outline:2px solid var(--jade);outline-offset:-2px}
@@ -154,7 +173,7 @@ h1{font-family:var(--serif);font-weight:700;font-size:24px;line-height:1.2}
 .tips{margin-top:24px;padding:16px 18px;border-radius:18px;background:var(--ink-2);border:1px solid var(--line)}
 .tips h3{font-family:var(--serif);font-size:18px}
 .tips ul{list-style:none;display:grid;gap:12px;margin-top:10px}
-.tips li{font-size:15px;color:#c8d8d2;padding-left:18px;position:relative}
+.tips li{font-size:15px;color:var(--text2);padding-left:18px;position:relative}
 .tips li::before{content:"";position:absolute;left:0;top:.65em;width:7px;height:7px;border-radius:50%;background:var(--jade)}
 .tips b{color:var(--moon);font-weight:600}
 footer{margin-top:20px;text-align:center;font-size:13px;color:var(--mist)}
@@ -169,6 +188,14 @@ footer{margin-top:20px;text-align:center;font-size:13px;color:var(--mist)}
 @media (max-height:640px){.dial{width:min(60vw,240px)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
+<script>
+(function(){
+  var t=null;
+  try{ t=localStorage.getItem("tutien-theme"); }catch(e){}
+  if(t!=="light"&&t!=="dark") t=(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches)?"light":"dark";
+  document.documentElement.setAttribute("data-theme",t);
+})();
+</script>
 </head>
 <body>
 
@@ -183,7 +210,13 @@ footer{margin-top:20px;text-align:center;font-size:13px;color:var(--mist)}
 <main class="wrap">
   <header>
     <h1>Nhật khóa<br>tu tiên</h1>
-    <div class="date" id="date"></div>
+    <div class="hr">
+      <div class="date" id="date"></div>
+      <button class="theme" id="theme" type="button" aria-label="Đổi giao diện sáng hoặc tối">
+        <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </div>
   </header>
 
   <section class="gold" id="gold" aria-label="Giá vàng PNJ">
@@ -199,7 +232,7 @@ footer{margin-top:20px;text-align:center;font-size:13px;color:var(--mist)}
     <div id="goldBody"></div>
     <div class="gold-foot">
       <button type="button" id="goldMore" hidden>Xem thêm loại vàng</button>
-      <a href="https://www.pnj.com.vn/site/gia-vang" target="_blank" rel="noopener">Bảng giá đầy đủ trên PNJ</a>
+      <a href="https://www.pnj.com.vn/site/gia-vang" target="_blank" rel="noopener">Xem đủ bảng giá trên PNJ</a>
     </div>
   </section>
 
@@ -289,7 +322,7 @@ function arc(m1,m2,r){
   return `M${x1.toFixed(2)} ${y1.toFixed(2)} A${r} ${r} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
 }
 function buildDial(){
-  let h = `<circle cx="${CX}" cy="${CY}" r="${R+W/2+6}" fill="none" stroke="rgba(214,232,224,.08)"/>`;
+  let h = `<circle cx="${CX}" cy="${CY}" r="${R+W/2+6}" fill="none" style="stroke:var(--line)"/>`;
   S.forEach((s,i) => {
     const end = i<S.length-1 ? S[i+1].m : S[0].m+1440;
     h += `<path d="${arc(s.m+1.2, end-1.2, R)}" fill="none" stroke="${GROUPS[s.g].c}" stroke-width="${W}" opacity="${s.g==='sleep'?.55:.92}"/>`;
@@ -298,7 +331,7 @@ function buildDial(){
     const [x,y]=pt(R-W/2-15, ang(m));
     h += `<text class="ring-label" x="${x}" y="${y+4}" text-anchor="middle">${l}</text>`;
   });
-  h += `<line id="handLine" stroke="#c8402f" stroke-width="3" stroke-linecap="round"/><circle id="handDot" r="9" fill="#c8402f" stroke="#0d1b1f" stroke-width="3"/>`;
+  h += `<line id="handLine" stroke="#c8402f" stroke-width="3" stroke-linecap="round"/><circle id="handDot" r="9" fill="#c8402f" style="stroke:var(--ink)" stroke-width="3"/>`;
   document.getElementById("dialSvg").innerHTML = h;
 }
 
@@ -523,7 +556,7 @@ function renderGold(failed){
   const head = document.createElement("div"); head.className = "gold-cols";
   ["Loại vàng","Giá mua","Giá bán"].forEach(x=>{ const s=document.createElement("span"); s.textContent=x; head.appendChild(s); });
   body.appendChild(head);
-  const list = gold.rows;
+  const list = gold.rows.slice(0, 3);
   list.forEach(r=>{
     const row = document.createElement("div"); row.className = "grow";
     const n = document.createElement("span"); n.className = "n"; n.textContent = r.name;
@@ -536,6 +569,18 @@ function renderGold(failed){
 }
 $("goldRf").addEventListener("click", loadGold);
 $("goldMore").addEventListener("click", ()=>{ goldAll = !goldAll; renderGold(false); });
+
+function applyTheme(t){
+  document.documentElement.setAttribute("data-theme", t);
+  const m = document.querySelector('meta[name="theme-color"]');
+  if(m) m.setAttribute("content", t==="light" ? "#f2f6f2" : "#0d1b1f");
+}
+applyTheme(document.documentElement.getAttribute("data-theme"));
+$("theme").addEventListener("click",()=>{
+  const t = document.documentElement.getAttribute("data-theme")==="light" ? "dark" : "light";
+  applyTheme(t);
+  try{ localStorage.setItem("tutien-theme", t); }catch(e){}
+});
 
 buildDial(); buildList(); render();
 renderGold(false); loadGold();
