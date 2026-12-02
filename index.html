@@ -125,6 +125,31 @@ h1{font-family:var(--serif);font-weight:700;font-size:24px;line-height:1.2}
 .chk svg{width:15px;height:15px}
 .card:focus-visible,.chk:focus-visible,.reset:focus-visible,.tabs button:focus-visible{outline:2px solid var(--jade);outline-offset:-2px}
 
+/* gold */
+.gold{margin-top:14px;padding:16px 16px 12px;border-radius:18px;background:var(--ink-2);border:1px solid var(--line)}
+.gold-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.gold h3{font-family:var(--serif);font-size:18px}
+.gold .rf{width:44px;height:44px;margin:-8px -8px -8px 0;display:grid;place-items:center;border-radius:12px;color:var(--mist)}
+.gold .rf svg{width:20px;height:20px}
+.gold .rf.spin svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.gold-sub{font-size:13px;color:var(--mist);margin-top:2px}
+.gold-cols,.grow{display:grid;grid-template-columns:1fr 72px 72px;gap:8px;align-items:baseline}
+.gold-cols{margin-top:12px;font-size:12.5px;color:var(--mist);text-align:right}
+.gold-cols span:first-child{text-align:left}
+.grow{padding:11px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.grow .n{font-size:14.5px;font-weight:500;line-height:1.35;min-width:0}
+.grow .v{text-align:right;font-size:15px;font-weight:600}
+.grow .v.buy{color:#e8c27a}
+.grow .v.sell{color:var(--jade)}
+.grow .v small{display:block;font-size:11.5px;font-weight:500}
+.grow .v small.up{color:#7fd1b9}
+.grow .v small.down{color:#e07a6a}
+.gold-msg{font-size:14px;color:#cddbd5;padding:12px 0 4px;border-top:1px solid var(--line);margin-top:12px}
+.gold-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);margin-top:2px}
+.gold-foot button,.gold-foot a{min-height:44px;display:inline-flex;align-items:center;font-size:14px;color:var(--mist);text-decoration:underline}
+.gold-foot a:focus-visible,.gold-foot button:focus-visible,.gold .rf:focus-visible{outline:2px solid var(--jade);outline-offset:-2px}
+
 /* tips */
 .tips{margin-top:24px;padding:16px 18px;border-radius:18px;background:var(--ink-2);border:1px solid var(--line)}
 .tips h3{font-family:var(--serif);font-size:18px}
@@ -161,6 +186,23 @@ footer{margin-top:20px;text-align:center;font-size:13px;color:var(--mist)}
     <div class="date" id="date"></div>
   </header>
 
+  <section class="gold" id="gold" aria-label="Giá vàng PNJ">
+    <div class="gold-head">
+      <div>
+        <h3>Giá vàng PNJ</h3>
+        <div class="gold-sub" id="goldSub">Đơn vị 1.000đ/chỉ</div>
+      </div>
+      <button class="rf" id="goldRf" type="button" aria-label="Cập nhật giá vàng">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>
+      </button>
+    </div>
+    <div id="goldBody"></div>
+    <div class="gold-foot">
+      <button type="button" id="goldMore" hidden>Xem thêm loại vàng</button>
+      <a href="https://www.pnj.com.vn/site/gia-vang" target="_blank" rel="noopener">Bảng giá đầy đủ trên PNJ</a>
+    </div>
+  </section>
+
   <section class="dial" id="dial" aria-label="Vòng 24 giờ trong ngày">
     <svg viewBox="0 0 340 340" id="dialSvg" role="img" aria-label="Biểu đồ vòng các khung giờ sinh hoạt"></svg>
     <div class="center">
@@ -173,7 +215,7 @@ footer{margin-top:20px;text-align:center;font-size:13px;color:var(--mist)}
   <section class="now" id="now" aria-live="polite"></section>
 
   <div class="progress">
-    <span id="pcount">0/15</span>
+    <span id="pcount">0/16</span>
     <div class="bar"><i id="pbar"></i></div>
     <button class="reset" id="reset" type="button">Làm lại</button>
   </div>
@@ -207,7 +249,7 @@ const S = [
   {t:"05:00", g:"dawn", alarm:1, title:"Thức dậy", d:"Uống 1 ly nước ấm, vệ sinh cá nhân, mở cửa đón ánh sáng tự nhiên."},
   {t:"05:15", g:"dawn", title:"Tọa thiền", d:"30 phút, tập trung vào hơi thở."},
   {t:"05:45", g:"dawn", title:"Luyện thể", d:"30–40 phút: giãn cơ, yoga, thái cực quyền hoặc đi bộ nhanh."},
-  {t:"06:30", g:"dawn", title:"Tắm rửa", d:"Chuẩn bị cho ngày mới."},
+  {t:"06:30", g:"dawn", title:"Tắm buổi sáng", d:"Tắm sau khi luyện thể, chuẩn bị cho ngày mới."},
   {t:"07:00", g:"rest", alarm:1, title:"Ăn sáng", d:"Bữa đầy đủ nhất trong ngày."},
   {t:"07:30", g:"work", title:"Làm việc tập trung (khối 1)", d:"Nghỉ 10 phút sau mỗi 50–90 phút."},
   {t:"11:30", g:"rest", title:"Ăn trưa", d:"Ăn vừa đủ no."},
@@ -217,7 +259,8 @@ const S = [
   {t:"17:45", g:"rest", title:"Ăn tối nhẹ", d:"Nên ăn xong trước 18:30."},
   {t:"19:00", g:"dusk", title:"Đọc sách", d:"Đọc sách, học kinh điển hoặc làm sở thích yên tĩnh."},
   {t:"20:15", g:"dusk", title:"Tĩnh tọa và tổng kết", d:"15–20 phút tĩnh tọa, viết nhật ký, nhìn lại một ngày."},
-  {t:"20:45", g:"dusk", alarm:1, title:"Tắt màn hình, chuẩn bị ngủ", d:"Tắt điện thoại, tắm nước ấm, giảm ánh sáng trong phòng."},
+  {t:"20:45", g:"dusk", alarm:1, title:"Tắt màn hình", d:"Tắt điện thoại, tivi, máy tính. Giảm ánh sáng trong phòng."},
+  {t:"21:00", g:"dusk", title:"Tắm nước ấm buổi tối", d:"10–15 phút, nước ấm vừa phải (không quá nóng). Thân nhiệt hạ xuống sau khi tắm giúp dễ vào giấc hơn."},
   {t:"21:30", g:"sleep", title:"Đi ngủ", d:"Ngủ đủ 7,5 giờ để dậy lúc 05:00."}
 ];
 const CANH = [["Tý","子"],["Sửu","丑"],["Dần","寅"],["Mão","卯"],["Thìn","辰"],["Tỵ","巳"],["Ngọ","午"],["Mùi","未"],["Thân","申"],["Dậu","酉"],["Tuất","戌"],["Hợi","亥"]];
@@ -362,7 +405,144 @@ if("IntersectionObserver" in window){
   },{threshold:0}).observe($("dial"));
 }
 
+/* ===== Giá vàng PNJ ===== */
+const PNJ_API = "https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=00";
+const GOLD_URLS = [
+  PNJ_API,
+  "https://edge-cf-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=00",
+  "https://api.allorigins.win/raw?url=" + encodeURIComponent(PNJ_API),
+  "https://corsproxy.io/?" + encodeURIComponent(PNJ_API)
+];
+// Bản ghi sẵn (bảng PNJ, TP.HCM, đồng/chỉ), hiện ngay khi chưa lấy được giá mới
+const SNAPSHOT = {
+  snapshot:true, label:"bảng PNJ ngày 02/12/2026",
+  rows:[
+    {name:"Vàng miếng SJC 999.9", buy:13040000, sell:13490000},
+    {name:"Nhẫn Trơn PNJ 999.9", buy:12480000, sell:13100000},
+    {name:"Vàng Kim Bảo 999.9", buy:12480000, sell:13100000},
+    {name:"Vàng Phúc Lộc Tài 999.9", buy:12480000, sell:13100000},
+    {name:"Vàng PNJ - Phượng Hoàng", buy:12480000, sell:13100000},
+    {name:"Vàng nữ trang 999.9", buy:12420000, sell:13000000},
+    {name:"Vàng nữ trang 999", buy:12407000, sell:12987000},
+    {name:"Vàng nữ trang 9920", buy:12276000, sell:12896000},
+    {name:"Vàng nữ trang 99", buy:12250000, sell:12870000},
+    {name:"Vàng 916 (22K)", buy:11288000, sell:11908000},
+    {name:"Vàng 750 (18K)", buy:9130000, sell:9750000},
+    {name:"Vàng 680 (16.3K)", buy:8220000, sell:8840000},
+    {name:"Vàng 650 (15.6K)", buy:7830000, sell:8450000},
+    {name:"Vàng 610 (14.6K)", buy:7310000, sell:7930000},
+    {name:"Vàng 585 (14K)", buy:6985000, sell:7605000},
+    {name:"Vàng 416 (10K)", buy:4788000, sell:5408000},
+    {name:"Vàng 375 (9K)", buy:4255000, sell:4875000},
+    {name:"Vàng 333 (8K)", buy:3709000, sell:4329000},
+    {name:"Vàng nguyên liệu mua ngoài 99.99 (*)", buy:11700000, sell:null},
+    {name:"Vàng nguyên liệu mua ngoài 99 (*)", buy:11537000, sell:null}
+  ]
+};
+const GOLD_KEY = "tutien-gold";
+let gold = null, goldAll = false, goldBusy = false;
+const GOLD_LIMIT = 8;
+try { gold = JSON.parse(localStorage.getItem(GOLD_KEY) || "null"); } catch(e){}
+if(!gold) gold = SNAPSHOT;
+
+// PNJ có thể trả "14110" (nghìn đồng) hoặc "14110000" (đồng): quy hết về đồng
+const toVnd = v => {
+  const n = parseFloat(String(v).replace(/[^\d.]/g,"").replace(/\.(?=\d{3}(\D|$))/g,""));
+  if(!isFinite(n) || n<=0) return null;
+  return n < 1e6 ? n*1000 : n;
+};
+// Giá > 50 triệu là giá một lượng, quy về một chỉ cho dễ so sánh
+const perChi = v => v > 5e7 ? v/10 : v;
+const fmtTrieu = v => Math.round(v/1000).toLocaleString("vi-VN");
+
+const pickKey = (o, re) => { for(const k of Object.keys(o)) if(re.test(k)) return o[k]; };
+function parseGold(json){
+  const arr = Array.isArray(json) ? json : (json.data || json.Data || json.items || json.result || []);
+  const rows = [], seen = new Set();
+  arr.forEach(o=>{
+    if(!o || typeof o !== "object") return;
+    const name = String(pickKey(o,/^(tensp|name|title|ten)/i) || "").trim();
+    const buy = toVnd(pickKey(o,/(giamua|buy)/i));
+    const sell = toVnd(pickKey(o,/(giaban|sell)/i));
+    if(name && (buy || sell) && !seen.has(name)){
+      seen.add(name);
+      rows.push({name, buy: buy&&perChi(buy), sell: sell&&perChi(sell)});
+    }
+  });
+  if(!rows.length) throw new Error("empty");
+  return {rows, updated: pickKey(json,/update|time/i) || null, fetched: Date.now()};
+}
+
+async function loadGold(){
+  if(goldBusy) return;
+  goldBusy = true; $("goldRf").classList.add("spin");
+  let ok = false;
+  for(const url of GOLD_URLS){
+    try{
+      const ctl = new AbortController(); const to = setTimeout(()=>ctl.abort(), 8000);
+      const res = await fetch(url, {signal: ctl.signal}); clearTimeout(to);
+      if(!res.ok) continue;
+      const next = parseGold(await res.json());
+      if(gold && !gold.snapshot){
+        next.rows.forEach(r=>{
+          const o = gold.rows.find(x=>x.name===r.name);
+          if(o && o.sell && r.sell){ r.d = (r.sell !== o.sell) ? r.sell - o.sell : (o.d || 0); }
+        });
+      }
+      gold = next;
+      try{ localStorage.setItem(GOLD_KEY, JSON.stringify(gold)); }catch(e){}
+      ok = true; break;
+    }catch(e){}
+  }
+  goldBusy = false; $("goldRf").classList.remove("spin");
+  renderGold(!ok);
+}
+
+function pickMain(rows){
+  const find = re => rows.find(r=>re.test(r.name.toLowerCase()));
+  const main = [find(/nhẫn trơn/), find(/sjc/), find(/nữ trang.*999\.9|999\.9.*nữ trang/)].filter(Boolean);
+  const uniq = [...new Set(main)];
+  return uniq.length ? uniq : rows.slice(0,3);
+}
+
+function renderGold(failed){
+  const body = $("goldBody"), sub = $("goldSub"), more = $("goldMore");
+  body.textContent = "";
+  if(!gold){
+    sub.textContent = "Chưa lấy được giá";
+    const p = document.createElement("p"); p.className = "gold-msg";
+    p.textContent = "Trình duyệt chưa tải được giá từ PNJ. Chạm biểu tượng làm mới để thử lại, hoặc mở bảng giá đầy đủ trên PNJ.";
+    body.appendChild(p); more.hidden = true; return;
+  }
+  if(gold.snapshot){
+    sub.textContent = `Đơn vị 1.000đ/chỉ, giá lúc ${gold.label}` + (failed ? " (chưa lấy được giá mới)" : "");
+  } else {
+    const t = new Date(gold.fetched);
+    sub.textContent = `Đơn vị 1.000đ/chỉ, ${failed?"lần lấy gần nhất ":"tự cập nhật, lúc "}${pad(t.getHours())}:${pad(t.getMinutes())} ${pad(t.getDate())}/${pad(t.getMonth()+1)}`;
+  }
+  const head = document.createElement("div"); head.className = "gold-cols";
+  ["Loại vàng","Giá mua","Giá bán"].forEach(x=>{ const s=document.createElement("span"); s.textContent=x; head.appendChild(s); });
+  body.appendChild(head);
+  const list = gold.rows;
+  list.forEach(r=>{
+    const row = document.createElement("div"); row.className = "grow";
+    const n = document.createElement("span"); n.className = "n"; n.textContent = r.name;
+    const b = document.createElement("span"); b.className = "v buy"; b.textContent = r.buy ? fmtTrieu(r.buy) : "-";
+    const s = document.createElement("span"); s.className = "v sell"; s.textContent = r.sell ? fmtTrieu(r.sell) : "-";
+    if(r.d){ const a = document.createElement("small"); a.className = r.d>0?"up":"down"; a.textContent = (r.d>0?"▲ ":"▼ ") + fmtTrieu(Math.abs(r.d)); s.appendChild(a); }
+    row.append(n,b,s); body.appendChild(row);
+  });
+  more.hidden = true;
+}
+$("goldRf").addEventListener("click", loadGold);
+$("goldMore").addEventListener("click", ()=>{ goldAll = !goldAll; renderGold(false); });
+
 buildDial(); buildList(); render();
+renderGold(false); loadGold();
+setInterval(loadGold, 60*1000);
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) loadGold(); });
+window.addEventListener("online", loadGold);
+window.addEventListener("focus", loadGold);
 setInterval(render, 15000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) render(); });
 </script>
