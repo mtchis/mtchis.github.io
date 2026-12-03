@@ -116,6 +116,10 @@
     border-radius: 9px; padding: 6px 10px; font-size: 13px; cursor: pointer;
   }
 
+  #clearRoute { background: var(--danger); color: #fff; border-color: transparent; font-weight: 600; }
+  .road-info { flex: 1; min-width: 0; text-align: right; font-size: 11.5px; line-height: 1.3; color: var(--ink-soft); }
+  .road-info b { display: block; color: var(--ink); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .road-info span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cfg-box { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .cfg-box[hidden] { display: none; }
   .cfg-box select, .cfg-box input {
@@ -165,7 +169,7 @@
   .unit-btn:hover { color: var(--ink); }
 
   .limit {
-    margin-left: auto; width: 46px; height: 46px; border-radius: 50%; flex: none; padding: 0;
+    margin-left: 0; width: 46px; height: 46px; border-radius: 50%; flex: none; padding: 0;
     border: 4px solid #d4261c; background: #fff; color: #111; font-weight: 700; font-size: 16px;
     display: grid; place-items: center; cursor: pointer; font-variant-numeric: tabular-nums;
   }
@@ -248,6 +252,7 @@
         <div class="field">
           <span class="pin b">B</span>
           <input id="inB" type="text" placeholder="Điểm đến (gõ tên địa điểm hoặc địa chỉ)" autocomplete="off" enterkeyhint="search" aria-label="Điểm đến">
+          <button class="icon" id="clrB" title="Xóa điểm đến" aria-label="Xóa điểm đến" hidden>✕</button>
           <button class="icon" id="pickB" title="Chọn trên bản đồ" aria-label="Chọn điểm đến trên bản đồ">📍</button>
           <ul class="suggest" id="sugB" hidden></ul>
         </div>
@@ -266,11 +271,13 @@
         <option value="gm">Xe gắn máy (đến 50cc)</option>
       </select>
       <select id="selArea" aria-label="Khu vực">
+        <option value="auto">Khu vực: tự nhận biết</option>
         <option value="in">Khu đông dân cư</option>
         <option value="out">Ngoài khu đông dân cư</option>
         <option value="hw">Đường cao tốc</option>
       </select>
       <select id="selRoad" aria-label="Loại đường">
+        <option value="auto">Loại đường: tự nhận biết</option>
         <option value="two">Đường hai chiều</option>
         <option value="dual">Đường đôi</option>
       </select>
@@ -282,7 +289,7 @@
     <span id="sumText">Nhập điểm đến hoặc chọn trên bản đồ để tìm đường.</span>
     <span class="sum-btns">
       <button id="cfgBtn" title="Cài đặt nguồn tìm kiếm địa điểm" aria-label="Cài đặt tìm kiếm">⚙</button>
-      <button id="clearRoute" hidden>Xóa</button>
+      <button id="clearRoute" hidden title="Thoát dẫn đường và bỏ lộ trình">✕ Thoát</button>
       <button id="toggleCard" title="Thu gọn / mở rộng" aria-label="Thu gọn hoặc mở rộng lộ trình">▴</button>
     </span>
   </div>
@@ -309,6 +316,7 @@
       <div class="speed-value"><span id="speed">0</span><span class="speed-limit" id="speedLimit" hidden>/50</span></div>
       <button class="unit-btn" id="unitBtn" title="Đổi đơn vị tốc độ">km/h</button>
     </div>
+    <div class="road-info" id="roadInfo" aria-live="polite"><b id="ri1"></b><span id="ri2"></span></div>
     <button class="limit" id="limitBadge" title="Tốc độ tối đa cho phép (nhấn để đổi loại xe, khu vực, loại đường)" aria-label="Tốc độ tối đa cho phép" hidden>50</button>
   </div>
   <div class="warn" id="warn" hidden></div>
@@ -452,8 +460,9 @@
     if (which === 'a') startPt = pt; else endPt = pt;
     putMarker(which, lat, lng);
     $(which === 'a' ? 'inA' : 'inB').value = label;
+    syncClr();
     $(which === 'a' ? 'sugA' : 'sugB').hidden = true;
-    $('clearRoute').hidden = false;
+    $('clearRoute').hidden = !endPt;
     if (endPt && (startPt.lat != null || startPt.me)) findRoute();
     else if (!endPt) setSum('Chọn điểm đến để tìm đường.');
     else setSum('Chọn điểm bắt đầu.');
@@ -468,23 +477,30 @@
 
   function shortName(name) { return name.split(', ').slice(0, 3).join(', '); }
 
+  // Lưu ý: không truyền AbortSignal vào fetch vì một số khung xem trước chuyển fetch qua postMessage
+  // và không sao chép được signal (lỗi DataCloneError). Hủy/timeout được xử lý bằng Promise.race.
   async function fetchJson(url, signal, ms, opts) {
-    const ctl = new AbortController();
-    let timedOut = false;
-    const t = setTimeout(() => { timedOut = true; ctl.abort(); }, ms || 7000);
-    const onAbort = () => ctl.abort();
-    signal.addEventListener('abort', onAbort);
-    try {
-      const r = await fetch(url, Object.assign({ signal: ctl.signal }, opts || {}));
+    let timer, onAbort;
+    const timeout = new Promise((_, rej) => {
+      timer = setTimeout(() => { const te = new Error('timeout'); te.kind = 'timeout'; rej(te); }, ms || 7000);
+    });
+    const aborted = new Promise((_, rej) => {
+      onAbort = () => { const ae = new Error('aborted'); ae.name = 'AbortError'; rej(ae); };
+      if (signal.aborted) onAbort(); else signal.addEventListener('abort', onAbort, { once: true });
+    });
+    const work = (async () => {
+      const r = await fetch(url, opts || {});
       if (!r.ok) { const err = new Error('http ' + r.status); err.status = r.status; throw err; }
-      return await r.json();
+      return r.json();
+    })();
+    work.catch(() => {});
+    try {
+      return await Promise.race([work, timeout, aborted]);
     } catch (e) {
-      if (signal.aborted) throw e;
-      if (timedOut) { const te = new Error('timeout'); te.kind = 'timeout'; throw te; }
       if (e instanceof TypeError) e.kind = 'network';
       throw e;
     } finally {
-      clearTimeout(t);
+      clearTimeout(timer);
       signal.removeEventListener('abort', onAbort);
     }
   }
@@ -638,7 +654,7 @@
   }
 
   function searchErrorMessage(errs) {
-    if (window.self !== window.top) return 'Khung xem trước có thể đang chặn truy cập mạng nên không tìm được địa điểm. Hãy tải file về và mở trong trình duyệt (Chrome/Safari), hoặc chọn bằng nút 📍 trên bản đồ.';
+    if (window.self !== window.top && errs.every(e => e.kind === 'network' || e.kind === 'timeout')) return 'Khung xem trước có thể đang chặn truy cập mạng nên không tìm được địa điểm. Hãy tải file về và mở trong trình duyệt (Chrome/Safari), hoặc chọn bằng nút 📍 trên bản đồ.';
     if (errs.some(e => e.status === 429 || e.status === 403)) return 'Dịch vụ tìm địa điểm đang quá tải hoặc từ chối yêu cầu. Hãy thử lại sau vài giây, hoặc chọn bằng nút 📍 trên bản đồ.';
     if (errs.every(e => e.kind === 'network')) return 'Không kết nối được dịch vụ tìm địa điểm. Kiểm tra internet, tắt VPN hoặc trình chặn quảng cáo rồi thử lại, hoặc chọn bằng nút 📍 trên bản đồ.';
     if (errs.every(e => e.kind === 'timeout')) return 'Dịch vụ tìm địa điểm phản hồi quá chậm. Hãy thử lại hoặc chọn bằng nút 📍 trên bản đồ.';
@@ -849,6 +865,8 @@
   });
 
   $('clearRoute').addEventListener('click', clearRoute);
+  $('clrB').addEventListener('click', () => { clearDest(); $('inB').focus(); });
+  $('inB').addEventListener('input', syncClr);
 
   function clearRoute() {
     routeToken++;
@@ -856,17 +874,33 @@
     ['a', 'b'].forEach(k => { if (mk[k]) { map.removeLayer(mk[k]); mk[k] = null; } });
     route = null; endPt = null; arrived = false;
     startPt = { me: true, lat: null, lng: null, label: 'Vị trí của tôi' };
-    $('inA').value = 'Vị trí của tôi'; $('inB').value = '';
+    $('inA').value = 'Vị trí của tôi'; $('inB').value = ''; syncClr();
     $('clearRoute').hidden = true;
     card.classList.remove('collapsed'); $('toggleCard').textContent = '▴';
-    setSum('Nhập điểm đến hoặc chọn trên bản đồ để tìm đường.');
+    setSum('Đã thoát dẫn đường. Nhập điểm đến mới để tìm đường lại.');
+  }
+
+  function syncClr() { $('clrB').hidden = !$('inB').value; }
+
+  // Chỉ bỏ điểm đến (giữ điểm bắt đầu)
+  function clearDest() {
+    routeToken++;
+    if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+    if (mk.b) { map.removeLayer(mk.b); mk.b = null; }
+    route = null; endPt = null; arrived = false; rerouting = false;
+    $('inB').value = ''; syncClr();
+    $('clearRoute').hidden = true;
+    card.classList.remove('collapsed'); $('toggleCard').textContent = '▴';
+    setSum('Đã bỏ điểm đến. Nhập điểm đến mới hoặc chọn trên bản đồ.');
   }
 
   /* ---------- Gọi dịch vụ chỉ đường (OSRM) ---------- */
   async function fetchWithTimeout(url, ms) {
-    const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), ms);
-    try { return await fetch(url, { signal: ctl.signal }); } finally { clearTimeout(t); }
+    let t;
+    const timeout = new Promise((_, rej) => { t = setTimeout(() => rej(new Error('timeout')), ms); });
+    const work = fetch(url);
+    work.catch(() => {});
+    try { return await Promise.race([work, timeout]); } finally { clearTimeout(t); }
   }
 
   async function requestRoute(a, b) {
@@ -971,7 +1005,7 @@
     if (!route || !endPt) return;
     const toEnd = haversine({ lat, lng }, endPt);
     if (toEnd < 30) {
-      if (!arrived) { arrived = true; setSum('Bạn đã đến nơi 🎉'); }
+      if (!arrived) { arrived = true; setSum('Bạn đã đến nơi 🎉 Bấm “Thoát” để kết thúc dẫn đường.'); }
       return;
     }
     arrived = false;
@@ -1023,35 +1057,189 @@
   const selVeh = $('selVeh'), selArea = $('selArea'), selRoad = $('selRoad'), chkSound = $('chkSound');
   const limitRow = $('limitRow'), limitBadge = $('limitBadge'), limitNote = $('limitNote');
   const panel = $('panel'), warn = $('warn'), speedLimit = $('speedLimit');
-  let limitKmh = 50, lastBeep = 0, audioCtx = null;
+  const ri1 = $('ri1'), ri2 = $('ri2');
+  let limitKmh = 50, lastBeep = 0, audioCtx = null, lastDetTry = 0;
+
+  // Kết quả tự nhận biết đường (từ dữ liệu OpenStreetMap qua Overpass API)
+  const det = { state: 'idle', area: null, road: null, maxspeed: null, name: '', hwLabel: '', why: '', lat: null, lng: null, busy: false };
+  const HW_LABEL = {
+    motorway: 'Đường cao tốc', trunk: 'Quốc lộ / đường trục chính', primary: 'Đường chính', secondary: 'Đường cấp 2',
+    tertiary: 'Đường cấp 3', unclassified: 'Đường nhỏ', residential: 'Đường khu dân cư', living_street: 'Đường nội khu',
+    service: 'Đường nội bộ / hẻm', road: 'Đường'
+  };
+  const MOTOR = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service', 'road',
+    'motorway_link', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link']);
+  const PENALTY = { service: 10, living_street: 6, residential: 3, unclassified: 2 };   // ưu tiên đường lớn khi ở ngã giao
 
   try {
     const sv = JSON.parse(localStorage.getItem('limitCfg') || 'null');
-    if (sv && ['moto', 'gm'].includes(sv.veh) && ['in', 'out', 'hw'].includes(sv.area) && ['two', 'dual'].includes(sv.road)) {
+    if (sv && ['moto', 'gm'].includes(sv.veh) && ['auto', 'in', 'out', 'hw'].includes(sv.area) && ['auto', 'two', 'dual'].includes(sv.road)) {
       selVeh.value = sv.veh; selArea.value = sv.area; selRoad.value = sv.road; chkSound.checked = sv.sound !== false;
     }
   } catch (e) { /* bỏ qua nếu không có localStorage */ }
 
-  function computeLimit() {
-    if (selVeh.value === 'gm') return 40;
-    if (selArea.value === 'hw') return LIMITS.hw;
-    return LIMITS[selArea.value][selRoad.value];
+  const areaText = a => a === 'hw' ? 'Cao tốc' : a === 'in' ? 'Khu đông dân cư' : 'Ngoài khu đông dân cư';
+  const roadText = r => r === 'dual' ? 'đường đôi' : 'đường 2 chiều';
+
+  function effectiveCtx() {
+    let area = selArea.value, road = selRoad.value;
+    if (area === 'auto') area = det.area || 'in';
+    if (road === 'auto') road = det.road || 'two';
+    return { area, road };
   }
 
-  function updateLimitUI() {
+  function isAuto() { return selArea.value === 'auto' || selRoad.value === 'auto'; }
+
+  function computeLimit() {
+    if (selVeh.value === 'gm') return 40;
+    const c = effectiveCtx();
+    let lim = c.area === 'hw' ? LIMITS.hw : LIMITS[c.area][c.road];
+    // Biển báo trong dữ liệu OSM (nếu có) thấp hơn mức luật thì lấy mức thấp hơn
+    if (isAuto() && det.maxspeed && det.maxspeed > 0 && det.maxspeed < lim) lim = det.maxspeed;
+    return lim;
+  }
+
+  function updateRoadInfo() {
+    if (mode !== 'moto') { ri1.textContent = ''; ri2.textContent = ''; return; }
+    if (!isAuto()) { ri1.textContent = 'Chọn thủ công'; const c = effectiveCtx(); ri2.textContent = `${areaText(c.area)} · ${c.area === 'hw' ? 'cao tốc' : roadText(c.road)}`; return; }
+    if (det.area) {
+      const c = effectiveCtx();
+      ri1.textContent = det.name || det.hwLabel || 'Đường';
+      ri2.textContent = `${areaText(c.area)} · ${c.area === 'hw' ? 'cao tốc' : roadText(c.road)}` + (det.maxspeed ? ` · biển ${det.maxspeed}` : '');
+    } else if (det.state === 'loading') { ri1.textContent = 'Đang nhận biết đường…'; ri2.textContent = ''; }
+    else if (det.state === 'fail') { ri1.textContent = 'Chưa nhận biết được đường'; ri2.textContent = 'Dùng mức mặc định'; }
+    else { ri1.textContent = 'Tự nhận biết đường'; ri2.textContent = 'Chờ có vị trí GPS'; }
+  }
+
+  function updateLimitUI(skipDetect) {
     limitKmh = computeLimit();
     const isMoto = mode === 'moto';
     limitRow.hidden = !isMoto;
     limitBadge.hidden = !isMoto;
     selRoad.disabled = selVeh.value === 'gm' || selArea.value === 'hw';
-    limitNote.textContent = `Giới hạn hiện tại: ${limitKmh} km/h (Thông tư 38/2024/TT-BGTVT). Trang không tự nhận biết loại đường, bạn hãy chọn theo biển báo thực tế.`;
+    limitNote.textContent = `Giới hạn hiện tại: ${limitKmh} km/h (Thông tư 38/2024/TT-BGTVT). ` + (isAuto()
+      ? `Tự nhận biết theo dữ liệu OpenStreetMap${det.why ? ' (' + det.why + ')' : ''}; dữ liệu có thể thiếu hoặc sai, hãy theo biển báo thực tế.`
+      : 'Bạn đang chọn thủ công, hãy chọn theo biển báo thực tế.');
+    updateRoadInfo();
     try {
       localStorage.setItem('limitCfg', JSON.stringify({ veh: selVeh.value, area: selArea.value, road: selRoad.value, sound: chkSound.checked }));
     } catch (e) {}
+    if (!skipDetect && lastPos) maybeDetect(lastPos.lat, lastPos.lng, true);
     render();
   }
-  [selVeh, selArea, selRoad, chkSound].forEach(x => x.addEventListener('change', updateLimitUI));
+  [selVeh, selArea, selRoad, chkSound].forEach(x => x.addEventListener('change', () => updateLimitUI()));
   limitBadge.addEventListener('click', () => { card.classList.remove('collapsed'); $('toggleCard').textContent = '▴'; });
+
+  /* ----- Tự nhận biết loại đường: Overpass API (OpenStreetMap) ----- */
+  function distToGeom(geom, lat, lng) {
+    const kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 110540;
+    let best = Infinity;
+    for (let i = 0; i < geom.length - 1; i++) {
+      const ax = (geom[i].lon - lng) * kx, ay = (geom[i].lat - lat) * ky;
+      const bx = (geom[i + 1].lon - lng) * kx, by = (geom[i + 1].lat - lat) * ky;
+      const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+      let t = l2 ? -(ax * dx + ay * dy) / l2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      const d = Math.hypot(ax + t * dx, ay + t * dy);
+      if (d < best) best = d;
+    }
+    return best;
+  }
+
+  async function overpass(query) {
+    const eps = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+    let last = null;
+    for (const ep of eps) {
+      try {
+        const r = await fetchWithTimeout(ep + '?data=' + encodeURIComponent(query), 12000);
+        if (!r.ok) { last = new Error('http ' + r.status); continue; }
+        return await r.json();
+      } catch (e) { last = e; }
+    }
+    throw last || new Error('overpass');
+  }
+
+  async function detectRoad(lat, lng) {
+    det.busy = true;
+    lastDetTry = Date.now();
+    if (!det.area) det.state = 'loading';
+    updateRoadInfo();
+    const la = lat.toFixed(6), lo = lng.toFixed(6);
+    const q = `[out:json][timeout:10];
+way(around:35,${la},${lo})["highway"];out tags geom;
+is_in(${la},${lo})->.a;
+(area.a["boundary"="administrative"]["admin_level"~"^(8|9|10)$"];area.a["landuse"~"^(residential|commercial|retail|industrial)$"];);out tags;
+nwr(around:120,${la},${lo})["building"];out count;`;
+    try {
+      const j = await overpass(q);
+      const els = j.elements || [];
+      const ways = els.filter(e => e.type === 'way' && e.geometry && e.tags && e.tags.highway);
+      const areas = els.filter(e => e.type === 'area' && e.tags);
+      const cnt = els.find(e => e.type === 'count');
+      const buildings = cnt && cnt.tags ? +cnt.tags.total || 0 : 0;
+
+      // Khu đông dân cư?
+      const wardUrban = areas.some(a => /^(Phường|Thị trấn)/i.test(a.tags.name || ''));
+      const wardRural = areas.some(a => /^Xã/i.test(a.tags.name || ''));
+      const landuseUrban = areas.some(a => a.tags.landuse);
+      const dense = buildings >= 15;
+      const urban = landuseUrban || dense || (wardUrban && !wardRural);
+      const why = [];
+      if (wardUrban && !wardRural) why.push('thuộc phường/thị trấn');
+      if (wardRural) why.push('thuộc xã');
+      if (landuseUrban) why.push('nằm trong khu dân cư/thương mại');
+      if (dense) why.push(`${buildings} công trình trong 120 m`);
+
+      // Đường gần nhất
+      let best = null, bd = Infinity;
+      ways.forEach(w => {
+        if (!MOTOR.has(w.tags.highway)) return;
+        const d = distToGeom(w.geometry, lat, lng) + (PENALTY[w.tags.highway] || 0);
+        if (d < bd) { bd = d; best = w; }
+      });
+
+      det.maxspeed = null; det.name = ''; det.hwLabel = ''; det.road = null;
+      det.area = urban ? 'in' : 'out';
+      if (best && bd <= 45) {
+        const t = best.tags;
+        det.name = t.name || '';
+        det.hwLabel = HW_LABEL[t.highway.replace('_link', '')] || 'Đường';
+        const ms = String(t.maxspeed || '');
+        if (/^\d+(\s*km\/h)?$/.test(ms.trim())) det.maxspeed = parseInt(ms, 10);
+
+        if (t.highway === 'motorway') { det.area = 'hw'; why.push('đường cao tốc'); }
+        const oneway = (t.oneway === 'yes' || t.oneway === '1') && t.junction !== 'roundabout';
+        const lanes = parseInt(t.lanes, 10);
+        if (t.dual_carriageway === 'yes') { det.road = 'dual'; why.push('đường đôi'); }
+        else if (oneway) {
+          const mate = ways.some(w2 => w2.id !== best.id && w2.tags.oneway === 'yes' && w2.tags.name && w2.tags.name === t.name);
+          if (lanes >= 2) { det.road = 'dual'; why.push('1 chiều từ 2 làn'); }
+          else if (lanes === 1 && !mate) { det.road = 'two'; why.push('1 chiều 1 làn'); }
+          else if (mate || ['trunk', 'primary', 'secondary'].includes(t.highway)) { det.road = 'dual'; why.push('có làn ngược chiều tách riêng'); }
+          else { det.road = 'two'; why.push('1 chiều'); }
+        } else { det.road = 'two'; why.push('đường 2 chiều'); }
+      } else {
+        why.push('không thấy đường gần vị trí');
+      }
+      det.why = why.join(', ');
+      det.lat = lat; det.lng = lng; det.state = 'ok';
+    } catch (e) {
+      console.warn('Nhận biết đường lỗi:', e);
+      det.state = det.area ? 'ok' : 'fail';
+      det.lat = lat; det.lng = lng;   // tránh gọi lại liên tục khi lỗi
+    } finally {
+      det.busy = false;
+      updateLimitUI(true);
+    }
+  }
+
+  function maybeDetect(lat, lng, force) {
+    if (mode !== 'moto' || !isAuto() || det.busy) return;
+    const moved = det.lat == null ? Infinity : haversine({ lat: det.lat, lng: det.lng }, { lat, lng });
+    const since = Date.now() - lastDetTry;
+    if (force ? since < 2000 : (moved < 40 || since < 8000)) return;
+    detectRoad(lat, lng);
+  }
 
   function unlockAudio() {
     try {
@@ -1202,6 +1390,7 @@
     el.reset.disabled = false;
     setStatus(`Đang theo dõi · độ chính xác ~${Math.round(c.accuracy)} m`, 'live');
     updateRouteProgress(p.lat, p.lng);
+    maybeDetect(p.lat, p.lng);
     render();
   }
 
