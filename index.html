@@ -3,7 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Chỉ đường &amp; theo dõi vị trí trực tiếp</title>
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Xe máy">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16201c" media="(prefers-color-scheme: dark)">
+<title>Xe máy: chỉ đường, tốc độ và trạm sạc</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
   :root {
@@ -36,7 +43,10 @@
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
+  html { -webkit-text-size-adjust: 100%; }
   body {
+    position: fixed; inset: 0; width: 100%;
+    overscroll-behavior: none; -webkit-tap-highlight-color: transparent;
     font-family: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     color: var(--ink);
     background: var(--panel);
@@ -122,7 +132,7 @@
   .road-info span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cfg-box { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .cfg-box[hidden] { display: none; }
-  .cfg-box select, .cfg-box input {
+  .cfg-box select, .cfg-box input[type="password"] {
     flex: 1 1 40%; min-width: 0; background: var(--panel-2); color: var(--ink);
     border: 1px solid var(--line); border-radius: 9px; padding: 8px; font: inherit; font-size: 13px;
   }
@@ -131,6 +141,35 @@
     padding: 8px 14px; font-weight: 600; cursor: pointer;
   }
   .cfg-box input:disabled { opacity: .5; }
+  .cfg-title { flex-basis: 100%; margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+  .cfg-box .chk { display: flex; align-items: center; gap: 6px; flex: 1 1 45%; font-size: 13px; color: var(--ink); }
+  #addChargerBtn { background: var(--panel-2); color: var(--ink); border: 1px solid var(--line); }
+
+  .toast {
+    position: absolute; left: 12px; bottom: calc(100% + 10px); max-width: calc(100% - 90px);
+    background: rgba(20, 33, 28, .92); color: #fff; padding: 8px 12px; border-radius: 10px; font-size: 12.5px; line-height: 1.35;
+  }
+  .toast[hidden] { display: none; }
+  .sign-alert {
+    display: flex; align-items: center; gap: 10px; margin-top: 6px; padding: 6px 10px;
+    background: #ffd23f; color: #1a1a1a; border-radius: 10px; cursor: pointer;
+  }
+  .sign-alert[hidden] { display: none; }
+  .sign-alert .si { font-size: 22px; line-height: 1; }
+  .sign-alert b { display: block; font-size: 13.5px; }
+  .sign-alert .t { display: block; font-size: 12px; }
+  .sign-alert .sd { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .sg-ic {
+    width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 14px;
+    border: 2px solid #fff; box-shadow: 0 1px 5px rgba(0,0,0,.45);
+  }
+  .ch-ic {
+    position: relative; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
+    font-size: 16px; color: #fff; border: 2px solid #fff; box-shadow: 0 1px 6px rgba(0,0,0,.5);
+  }
+  .ch-ic i { position: absolute; right: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; }
+  .ch-ic i.ok { background: #16a34a; } .ch-ic i.no { background: #dc2626; }
+  .ch-ic i.maybe, .ch-ic i.unknown { background: #f59e0b; }
 
   /* ===== Chọn giới hạn tốc độ (trong thẻ lộ trình) ===== */
   .limit-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -210,7 +249,7 @@
   button.btn.main.stop { background: var(--danger); color: #fff; }
   button.btn:disabled { opacity: .45; cursor: not-allowed; }
 
-  .map-btns { position: absolute; right: 14px; top: -56px; }
+  .map-btns { position: absolute; right: 14px; bottom: calc(100% + 10px); display: flex; flex-direction: column; gap: 8px; }
   .map-btns button {
     width: 44px; height: 44px; border-radius: 12px; border: none; cursor: pointer;
     background: var(--panel); color: var(--ink); font-size: 18px; box-shadow: 0 2px 12px rgba(0,0,0,.25);
@@ -231,6 +270,52 @@
   .pt-icon.a div { background: #0f8f6b; }
   .pt-icon.b div { background: #d4442e; }
 
+
+  /* ===== Gọn và tối ưu cho iPhone (vd. 14 Pro Max, 430 px) ===== */
+  .route-card {
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px));
+    max-width: 520px; padding: 6px; border-radius: 14px; touch-action: manipulation;
+  }
+  .route-fields { gap: 4px; }
+  .route-inputs { gap: 5px; }
+  .field { padding: 0 2px 0 8px; gap: 6px; border-radius: 10px; }
+  .pin { width: 20px; height: 20px; font-size: 10.5px; }
+  .field input { font-size: 16px; padding: 8px 0; }            /* từ 16px trở lên để iOS không tự phóng to khi bấm vào ô nhập */
+  .icon { width: 32px; height: 32px; font-size: 15px; }
+  .swap { width: 34px; height: 34px; font-size: 16px; }
+  .route-sum { margin-top: 4px; font-size: 12.5px; min-height: 30px; }
+  .sum-btns button { padding: 5px 9px; font-size: 13px; min-height: 30px; }
+  .suggest { max-height: 38vh; -webkit-overflow-scrolling: touch; }
+  .suggest li { padding: 9px 10px; font-size: 15px; }
+
+  .cfg-box { max-height: min(52vh, 440px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; margin-top: 6px; }
+  .cfg-sec { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
+  .cfg-sec[hidden] { display: none; }
+  .cfg-box select { flex: 1 1 100%; font-size: 16px; padding: 8px; }
+  .cfg-box input[type="password"] { flex: 1 1 60%; font-size: 16px; padding: 8px; }
+  .cfg-box .chk { flex: 1 1 100%; font-size: 14px; }
+  .cfg-box .chk input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+  .cfg-box button { min-height: 40px; }
+  .credits { flex-basis: 100%; font-size: 11px; line-height: 1.4; color: var(--ink-soft); }
+  .credits a { color: var(--accent); }
+
+  .panel {
+    max-width: 520px; touch-action: manipulation; -webkit-user-select: none; user-select: none;
+    padding: 8px max(12px, env(safe-area-inset-left, 0px)) calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+  .speed-value { font-size: clamp(44px, 12vw, 56px); }
+  button.btn { min-height: 40px; }
+  .map-btns { right: max(12px, env(safe-area-inset-right, 0px)); gap: 8px; }
+  .map-btns button { width: 42px; height: 42px; touch-action: manipulation; }
+  .toast { left: max(12px, env(safe-area-inset-left, 0px)); }
+  .leaflet-container { -webkit-tap-highlight-color: transparent; }
+
+  @media (orientation: landscape) and (max-height: 520px) {
+    .route-card { right: auto; margin: 0; width: min(380px, 48vw); }
+    .panel { left: auto; right: 0; margin: 0; width: min(380px, 52vw); border-radius: 16px 0 0 0; }
+    .cfg-box { max-height: 40vh; }
+  }
 </style>
 </head>
 <body>
@@ -238,7 +323,7 @@
 <div id="map" aria-label="Bản đồ"></div>
 
 <!-- ===== Lộ trình ===== -->
-<section class="route-card" id="routeCard" aria-label="Lộ trình">
+<section class="route-card" id="routeCard" aria-label="Lộ trình xe máy">
   <div class="route-body">
     <div class="route-fields">
       <div class="route-inputs">
@@ -251,7 +336,7 @@
         </div>
         <div class="field">
           <span class="pin b">B</span>
-          <input id="inB" type="text" placeholder="Điểm đến (gõ tên địa điểm hoặc địa chỉ)" autocomplete="off" enterkeyhint="search" aria-label="Điểm đến">
+          <input id="inB" type="text" placeholder="Điểm đến (tên địa điểm, địa chỉ)" autocomplete="off" enterkeyhint="search" aria-label="Điểm đến">
           <button class="icon" id="clrB" title="Xóa điểm đến" aria-label="Xóa điểm đến" hidden>✕</button>
           <button class="icon" id="pickB" title="Chọn trên bản đồ" aria-label="Chọn điểm đến trên bản đồ">📍</button>
           <ul class="suggest" id="sugB" hidden></ul>
@@ -259,13 +344,19 @@
       </div>
       <button class="icon swap" id="swapBtn" title="Đổi chiều" aria-label="Đổi điểm đi và điểm đến">⇅</button>
     </div>
-    <div class="modes" role="radiogroup" aria-label="Phương tiện">
-      <button class="mode active" data-mode="car" role="radio" aria-checked="true"><span>🚗</span>Ô tô</button>
-      <button class="mode" data-mode="moto" role="radio" aria-checked="false"><span>🛵</span>Xe máy</button>
-      <button class="mode" data-mode="bike" role="radio" aria-checked="false"><span>🚲</span>Xe đạp</button>
-      <button class="mode" data-mode="foot" role="radio" aria-checked="false"><span>🚶</span>Đi bộ</button>
-    </div>
-    <div class="limit-row" id="limitRow" hidden>
+  </div>
+  <div class="route-sum">
+    <span id="sumText">Nhập điểm đến hoặc chạm 📍 để chọn trên bản đồ.</span>
+    <span class="sum-btns">
+      <button id="cfgBtn" title="Cài đặt" aria-label="Cài đặt">⚙</button>
+      <button id="clearRoute" hidden title="Thoát dẫn đường và bỏ lộ trình">✕ Thoát</button>
+      <button id="toggleCard" title="Thu gọn / mở rộng" aria-label="Thu gọn hoặc mở rộng lộ trình">▴</button>
+    </span>
+  </div>
+
+  <div class="cfg-box" id="cfgBox" hidden>
+    <div class="cfg-sec" id="limitRow" hidden>
+      <div class="cfg-title">Giới hạn tốc độ xe máy</div>
       <select id="selVeh" aria-label="Loại xe">
         <option value="moto">Mô tô (trên 50cc)</option>
         <option value="gm">Xe gắn máy (đến 50cc)</option>
@@ -284,31 +375,50 @@
       <label class="chk"><input type="checkbox" id="chkSound" checked> Âm báo khi vượt tốc độ</label>
       <div class="limit-note" id="limitNote"></div>
     </div>
-  </div>
-  <div class="route-sum">
-    <span id="sumText">Nhập điểm đến hoặc chọn trên bản đồ để tìm đường.</span>
-    <span class="sum-btns">
-      <button id="cfgBtn" title="Cài đặt nguồn tìm kiếm địa điểm" aria-label="Cài đặt tìm kiếm">⚙</button>
-      <button id="clearRoute" hidden title="Thoát dẫn đường và bỏ lộ trình">✕ Thoát</button>
-      <button id="toggleCard" title="Thu gọn / mở rộng" aria-label="Thu gọn hoặc mở rộng lộ trình">▴</button>
-    </span>
-  </div>
-  <div class="cfg-box" id="cfgBox" hidden>
-    <select id="cfgProv" aria-label="Nguồn tìm kiếm địa điểm">
-      <option value="osm">Miễn phí (OpenStreetMap)</option>
-      <option value="google">Google Places</option>
-      <option value="goong">Goong (Việt Nam)</option>
-      <option value="mapbox">Mapbox</option>
-    </select>
-    <input id="cfgKey" type="password" placeholder="Dán API key" autocomplete="off" spellcheck="false" aria-label="API key">
-    <button id="cfgSave">Lưu</button>
-    <div class="limit-note" id="cfgNote"></div>
+
+    <div class="cfg-sec">
+      <div class="cfg-title">Biển báo và cảnh báo</div>
+      <label class="chk"><input type="checkbox" id="chkSigns" checked> Hiện biển báo, camera, đường sắt… và cảnh báo khi sắp tới</label>
+      <label class="chk"><input type="checkbox" id="chkVoice" checked> Đọc to cảnh báo bằng giọng nói</label>
+    </div>
+
+    <div class="cfg-sec">
+      <div class="cfg-title">Trạm sạc xe điện</div>
+      <label class="chk"><input type="checkbox" id="chkDat" checked> DAT BIKE</label>
+      <label class="chk"><input type="checkbox" id="chkTmt" checked> TMT-EGREEN</label>
+      <label class="chk"><input type="checkbox" id="chkEvg" checked> EVG Hub</label>
+      <label class="chk"><input type="checkbox" id="chkOther"> Trạm khác có ổ 220V / dành cho xe máy</label>
+      <button id="addChargerBtn" type="button">＋ Thêm điểm sạc của tôi</button>
+      <div class="limit-note">Dat Bike Era E1 sạc bằng ổ điện dân dụng 220V qua dây sạc tích hợp trên xe (Standard 1.200 W, Fast 1.800 W, Boost 2.700 W). Trụ sạc nhanh DC chuẩn CCS2 (như TMT-EGREEN) dành cho ô tô nên không cắm vào xe được. Dấu chấm trên biểu tượng trạm: xanh = có ổ 220V, đỏ = chỉ sạc ô tô, vàng = chưa rõ.</div>
+    </div>
+
+    <div class="cfg-sec">
+      <div class="cfg-title">Gợi ý địa điểm</div>
+      <select id="cfgProv" aria-label="Nguồn tìm kiếm địa điểm">
+        <option value="osm">Miễn phí (OpenStreetMap)</option>
+        <option value="google">Google Places</option>
+        <option value="goong">Goong (Việt Nam)</option>
+        <option value="mapbox">Mapbox</option>
+      </select>
+      <input id="cfgKey" type="password" placeholder="Dán API key" autocomplete="off" spellcheck="false" aria-label="API key">
+      <button id="cfgSave">Lưu</button>
+      <div class="limit-note" id="cfgNote"></div>
+    </div>
+
+    <div class="cfg-sec">
+      <div class="cfg-title">Nguồn bản đồ</div>
+      <div class="credits" id="credits"></div>
+    </div>
   </div>
 </section>
 
 <!-- ===== Tốc độ ===== -->
 <section class="panel" id="panel" aria-live="polite">
+  <div class="toast" id="toast" hidden></div>
   <div class="map-btns">
+    <button id="layerBtn" title="Bản đồ vệ tinh (bật/tắt)" aria-label="Bật tắt bản đồ vệ tinh">🛰️</button>
+    <button id="chgBtn" class="on" title="Trạm sạc xe điện (bật/tắt)" aria-label="Bật tắt trạm sạc">⚡</button>
+    <button id="signBtn" class="on" title="Biển báo và cảnh báo (bật/tắt)" aria-label="Bật tắt biển báo">🚦</button>
     <button id="followBtn" class="on" title="Bản đồ bám theo vị trí" aria-label="Bám theo vị trí">◎</button>
   </div>
   <div class="top-row">
@@ -320,6 +430,11 @@
     <button class="limit" id="limitBadge" title="Tốc độ tối đa cho phép (nhấn để đổi loại xe, khu vực, loại đường)" aria-label="Tốc độ tối đa cho phép" hidden>50</button>
   </div>
   <div class="warn" id="warn" hidden></div>
+  <div class="sign-alert" id="signAlert" hidden role="alert" title="Chạm để ẩn">
+    <span class="si" id="saIcon"></span>
+    <div><b id="saTitle"></b><span class="t" id="saText"></span></div>
+    <span class="sd" id="saDist"></span>
+  </div>
 
   <div class="status">
     <span class="dot" id="dot"></span>
@@ -351,11 +466,24 @@
 
   /* ================= Bản đồ ================= */
   const map = L.map('map', { zoomControl: false }).setView([16.05, 108.2], 6);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-  }).addTo(map);
-  map.attributionControl.setPosition('topleft');
+  const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+  });
+  const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+  const satLayer = L.layerGroup([
+    L.tileLayer(ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18, attribution: 'Ảnh vệ tinh &copy; Esri, Maxar, Earthstar Geographics' }),
+    L.tileLayer(ESRI + 'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18 }),
+    L.tileLayer(ESRI + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18 })
+  ]);
+  osmLayer.addTo(map);
+  // Khung ghi nguồn bản đồ được chuyển vào phần ⚙ để không che giao diện
+  (function () {
+    const cr = document.getElementById('credits');
+    if (!cr) return;
+    const ac = map.attributionControl.getContainer();
+    ac.style.cssText = 'float:none;margin:0;padding:0;background:none;box-shadow:none;font-size:11px;color:inherit';
+    cr.appendChild(ac);
+  })();
   map.createPane('routePane').style.zIndex = 350;   // lộ trình nằm dưới vết đi thực tế
 
   const $ = id => document.getElementById(id);
@@ -385,12 +513,12 @@
     bike: { label: 'Xe đạp',  path: 'routed-bike', maxKmh: 30 },
     foot: { label: 'Đi bộ',   path: 'routed-foot', maxKmh: 10 }
   };
-  let mode = 'car';
+  const mode = 'moto';   // ứng dụng chỉ hỗ trợ xe máy
   let startPt = { me: true, lat: null, lng: null, label: 'Vị trí của tôi' };
   let endPt = null;
   let route = null;           // {coords, cum, dist, dur}
   let routeLine = null, mk = { a: null, b: null };
-  let routeToken = 0, pickTarget = null;
+  let routeToken = 0, pickTarget = null, addMode = false;
   let lastReroute = 0, arrived = false, rerouting = false;
 
   const card = $('routeCard');
@@ -823,6 +951,7 @@
   $('pickA').addEventListener('click', () => setPick('a'));
   $('pickB').addEventListener('click', () => setPick('b'));
   map.on('click', e => {
+    if (addMode) { handleAddCharger(e.latlng); return; }
     if (!pickTarget) return;
     const which = pickTarget;
     setPick(which); // tắt chế độ chọn
@@ -847,17 +976,6 @@
     $('inA').value = startPt.label; $('inB').value = endPt.label;
     findRoute();
   });
-
-  document.querySelectorAll('.mode').forEach(btn => btn.addEventListener('click', () => {
-    mode = btn.dataset.mode;
-    updateLimitUI();
-    document.querySelectorAll('.mode').forEach(b => {
-      const on = b === btn;
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-checked', on);
-    });
-    if (endPt && (startPt.lat != null || startPt.me)) findRoute();
-  }));
 
   $('toggleCard').addEventListener('click', () => {
     const c = card.classList.toggle('collapsed');
@@ -895,10 +1013,10 @@
   }
 
   /* ---------- Gọi dịch vụ chỉ đường (OSRM) ---------- */
-  async function fetchWithTimeout(url, ms) {
+  async function fetchWithTimeout(url, ms, opts) {
     let t;
     const timeout = new Promise((_, rej) => { t = setTimeout(() => rej(new Error('timeout')), ms); });
-    const work = fetch(url);
+    const work = fetch(url, opts || {});
     work.catch(() => {});
     try { return await Promise.race([work, timeout]); } finally { clearTimeout(t); }
   }
@@ -958,10 +1076,15 @@
       arrived = false;
 
       if (routeLine) map.removeLayer(routeLine);
-      routeLine = L.polyline(coords, { pane: 'routePane', color: getComputedStyle(document.documentElement).getPropertyValue('--route').trim() || '#3b82f6', weight: 8, opacity: .7, lineJoin: 'round' }).addTo(map);
+      const routeColor = getComputedStyle(document.documentElement).getPropertyValue('--route').trim() || '#3b82f6';
+      routeLine = L.featureGroup([
+        L.polyline(coords, { pane: 'routePane', color: '#ffffff', weight: 12, opacity: .9, lineJoin: 'round' }),
+        L.polyline(coords, { pane: 'routePane', color: routeColor, weight: 8, opacity: .9, lineJoin: 'round' })
+      ]).addTo(map);
 
       card.classList.add('collapsed'); $('toggleCard').textContent = '▾';
       showRouteSummary();
+      loadSigns(true);
       if (!rerouting) {
         follow = false; el.follow.classList.remove('on');
         const topPad = card.offsetHeight + 24, botPad = document.querySelector('.panel').offsetHeight + 24;
@@ -980,7 +1103,7 @@
 
   function showRouteSummary() {
     if (!route) return;
-    setSum(`${MODES[mode].label}${mode === 'moto' ? ' (ưu tiên đường ngắn nhất)' : ''}: ${fmtDist(route.dist)} · ${fmtDur(route.dur)} (đến khoảng ${clockAfter(route.dur)})`);
+    setSum(`Xe máy · ${fmtDist(route.dist)} · ${fmtDur(route.dur)} · đến ~${clockAfter(route.dur)}`);
   }
 
   /* ---------- Tiến độ trên lộ trình khi đang di chuyển ---------- */
@@ -1128,7 +1251,7 @@
     render();
   }
   [selVeh, selArea, selRoad, chkSound].forEach(x => x.addEventListener('change', () => updateLimitUI()));
-  limitBadge.addEventListener('click', () => { card.classList.remove('collapsed'); $('toggleCard').textContent = '▴'; });
+  limitBadge.addEventListener('click', () => { const b = $('cfgBox'); b.hidden = !b.hidden; });
 
   /* ----- Tự nhận biết loại đường: Overpass API (OpenStreetMap) ----- */
   function distToGeom(geom, lat, lng) {
@@ -1146,12 +1269,15 @@
     return best;
   }
 
-  async function overpass(query) {
+  async function overpass(query, opts) {
+    opts = opts || {};
     const eps = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
     let last = null;
     for (const ep of eps) {
       try {
-        const r = await fetchWithTimeout(ep + '?data=' + encodeURIComponent(query), 12000);
+        const r = opts.post
+          ? await fetchWithTimeout(ep, opts.ms || 25000, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: 'data=' + encodeURIComponent(query) })
+          : await fetchWithTimeout(ep + '?data=' + encodeURIComponent(query), opts.ms || 12000);
         if (!r.ok) { last = new Error('http ' + r.status); continue; }
         return await r.json();
       } catch (e) { last = e; }
@@ -1160,6 +1286,7 @@
   }
 
   async function detectRoad(lat, lng) {
+    let zoneChange = null;
     det.busy = true;
     lastDetTry = Date.now();
     if (!det.area) det.state = 'loading';
@@ -1172,6 +1299,7 @@ is_in(${la},${lo})->.a;
 nwr(around:120,${la},${lo})["building"];out count;`;
     try {
       const j = await overpass(q);
+      const before = det.area;
       const els = j.elements || [];
       const ways = els.filter(e => e.type === 'way' && e.geometry && e.tags && e.tags.highway);
       const areas = els.filter(e => e.type === 'area' && e.tags);
@@ -1223,6 +1351,7 @@ nwr(around:120,${la},${lo})["building"];out count;`;
       }
       det.why = why.join(', ');
       det.lat = lat; det.lng = lng; det.state = 'ok';
+      if (before && det.area !== before) zoneChange = det.area;
     } catch (e) {
       console.warn('Nhận biết đường lỗi:', e);
       det.state = det.area ? 'ok' : 'fail';
@@ -1230,6 +1359,7 @@ nwr(around:120,${la},${lo})["building"];out count;`;
     } finally {
       det.busy = false;
       updateLimitUI(true);
+      if (zoneChange && tracking) announceZone(zoneChange);
     }
   }
 
@@ -1260,6 +1390,7 @@ nwr(around:120,${la},${lo})["building"];out count;`;
   }
 
   function checkLimit() {
+    tickAlert();
     const v = limitKmh / 3.6 * UNITS[unit].k;
     limitBadge.textContent = unit === 'ms' ? v.toFixed(1) : Math.round(v);
     speedLimit.hidden = mode !== 'moto';
@@ -1274,6 +1405,472 @@ nwr(around:120,${la},${lo})["building"];out count;`;
       if (chkSound.checked && Date.now() - lastBeep > 4000) { lastBeep = Date.now(); beep(); }
     }
   }
+
+  /* ================= Biển báo, camera, giao cắt và cảnh báo phía trước ================= */
+  // Dữ liệu lấy từ OpenStreetMap (cộng đồng cập nhật) qua Overpass API, không phải dữ liệu chính thức của cơ quan quản lý.
+  const view = { signs: true, voice: true, chg: true, dat: true, tmt: true, evg: true, other: false };
+  try {
+    const sv = JSON.parse(localStorage.getItem('viewCfg') || '{}');
+    Object.keys(view).forEach(k => { if (typeof sv[k] === 'boolean') view[k] = sv[k]; });
+  } catch (e) {}
+  function saveView() { try { localStorage.setItem('viewCfg', JSON.stringify(view)); } catch (e) {} }
+
+  let toastT = null;
+  function toast(msg, ms) {
+    const t = $('toast');
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toastT);
+    toastT = setTimeout(() => { t.hidden = true; }, ms || 4500);
+  }
+
+  const signLayer = L.layerGroup().addTo(map);
+  const sg = { list: [], key: '', t: 0, pos: null, busy: false, active: null, activeAt: 0, alerted: new Set(), errT: 0 };
+  const signAlert = $('signAlert'), saIcon = $('saIcon'), saTitle = $('saTitle'), saText = $('saText'), saDist = $('saDist');
+
+  function bearing(a, b) {
+    const r = Math.PI / 180;
+    const y = Math.sin((b.lng - a.lng) * r) * Math.cos(b.lat * r);
+    const x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lng - a.lng) * r);
+    return (Math.atan2(y, x) / r + 360) % 360;
+  }
+  function angDiff(a, b) { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; }
+  function fmtM(d) { return d < 1000 ? (Math.round(d / 10) * 10) + ' m' : (d / 1000).toFixed(1) + ' km'; }
+
+  // Nhóm biển theo QCVN 41:2024/BGTVT: P (cấm), W (nguy hiểm), R (hiệu lệnh), I (chỉ dẫn), S (phụ)
+  function parseTrafficSign(v, t) {
+    const parts = String(v).split(';');
+    for (const raw of parts) {
+      const m = raw.replace(/^[A-Z]{2}:/, '').trim();
+      let x;
+      if ((x = /^P\.127\s*(?:\[(\d+)\])?/.exec(m))) {
+        const n = x[1] ? +x[1] : null;
+        return { icon: '⭕', title: 'Biển P.127 – Tốc độ tối đa' + (n ? ' ' + n + ' km/h' : ''), text: n ? 'Không chạy quá ' + n + ' km/h' : 'Xem tốc độ ghi trên biển', range: 250, color: '#d4261c', limit: n };
+      }
+      if (/^R\.420/.test(m)) return { icon: '🏘️', title: 'Biển R.420 – Bắt đầu khu đông dân cư', text: 'Áp dụng quy định tốc độ trong khu đông dân cư', range: 250, color: '#2563eb' };
+      if (/^R\.421/.test(m)) return { icon: '🌄', title: 'Biển R.421 – Hết khu đông dân cư', text: 'Hết phạm vi quy định khu đông dân cư', range: 250, color: '#2563eb' };
+      if (/^maxspeed/.test(m) && t.maxspeed && /^\d+/.test(t.maxspeed)) {
+        const n = parseInt(t.maxspeed, 10);
+        return { icon: '⭕', title: 'Biển tốc độ tối đa ' + n + ' km/h', text: 'Không chạy quá ' + n + ' km/h', range: 250, color: '#d4261c', limit: n };
+      }
+      if ((x = /^([PWRIS])\.[0-9A-Za-z.,]+/.exec(m))) {
+        const cat = { P: 'Biển cấm', W: 'Biển nguy hiểm', R: 'Biển hiệu lệnh', I: 'Biển chỉ dẫn', S: 'Biển phụ' }[x[1]];
+        return { icon: x[1] === 'W' ? '⚠️' : x[1] === 'P' ? '⛔' : '🔷', title: cat + ' ' + m.split(/[\[\s]/)[0], text: 'Theo dõi và chấp hành biển báo', range: 200, color: x[1] === 'W' ? '#e8a400' : '#2563eb' };
+      }
+    }
+    return { icon: '🔷', title: 'Biển báo giao thông', text: String(v).slice(0, 50), range: 150, color: '#2563eb' };
+  }
+
+  function classifySign(el) {
+    const t = el.tags || {};
+    const lat = el.lat != null ? el.lat : (el.center && el.center.lat);
+    const lng = el.lon != null ? el.lon : (el.center && el.center.lon);
+    if (lat == null || lng == null) return null;
+    const ms = parseInt(t.maxspeed, 10);
+    const enf = t.enforcement || '';
+    let k = null;
+    if (t.highway === 'speed_camera' || /maxspeed|average_speed/.test(enf)) k = { icon: '📷', title: 'Camera giám sát tốc độ', text: ms ? 'Giới hạn ' + ms + ' km/h. Giữ đúng tốc độ' : 'Giữ đúng tốc độ cho phép', range: 300, color: '#d4261c', limit: ms || null };
+    else if (/traffic_signals|red_light/.test(enf)) k = { icon: '📷', title: 'Camera giám sát đèn đỏ', text: 'Dừng đúng vạch khi đèn đỏ', range: 250, color: '#d4261c' };
+    else if (t.highway === 'stop') k = { icon: '🛑', title: 'Biển dừng lại', text: 'Dừng hẳn trước vạch rồi mới đi tiếp', range: 150, color: '#d4261c' };
+    else if (t.highway === 'give_way') k = { icon: '🔻', title: 'Nhường đường', text: 'Giảm tốc, nhường xe trên đường ưu tiên', range: 150, color: '#e8a400' };
+    else if (t.highway === 'traffic_signals') k = { icon: '🚦', title: 'Đèn tín hiệu giao thông', text: 'Chuẩn bị giảm tốc', range: 150, color: '#e8a400', minor: true };
+    else if (t.railway === 'level_crossing' || t.railway === 'crossing') k = { icon: '🚆', title: 'Giao nhau với đường sắt', text: 'Giảm tốc, quan sát tàu, dừng khi có tín hiệu', range: 300, color: '#d4261c' };
+    else if (t.traffic_calming) k = { icon: '⚠️', title: t.traffic_calming === 'rumble_strip' ? 'Vạch gây rung' : 'Gờ giảm tốc', text: 'Giảm tốc để qua an toàn', range: 150, color: '#e8a400' };
+    else if (t.highway === 'crossing') k = { icon: '🚸', title: 'Người đi bộ qua đường', text: 'Giảm tốc, nhường người đi bộ', range: 120, color: '#3b82f6', minor: true };
+    else if (t.amenity === 'school' || t.amenity === 'kindergarten') k = { icon: '🏫', title: 'Khu vực trường học', text: 'Giảm tốc, chú ý trẻ em', range: 200, color: '#3b82f6' };
+    else if (t.traffic_sign) k = parseTrafficSign(t.traffic_sign, t);
+    else if (t.hazard) k = { icon: '⚠️', title: 'Cảnh báo nguy hiểm: ' + t.hazard, text: 'Giảm tốc và quan sát', range: 200, color: '#e8a400' };
+    if (!k) return null;
+    return Object.assign({ id: el.type[0] + el.id, lat, lng, along: null, off: null }, k);
+  }
+
+  function routeWindow(a, b) {
+    const out = [];
+    let lastCum = -1e9;
+    for (let i = 0; i < route.coords.length; i++) {
+      const c = route.cum[i];
+      if (c < a) continue;
+      if (c > b) break;
+      if (c - lastCum >= 70 || i === route.coords.length - 1) { out.push(route.coords[i]); lastCum = c; }
+    }
+    return out;
+  }
+
+  async function loadSigns(force) {
+    if (!view.signs || sg.busy) return;
+    const now = Date.now();
+    if (!force && now - sg.t < 15000) return;
+    let area, key;
+    if (route) {
+      let startAlong = 0;
+      if (lastPos) { const pr = projectOnRoute(lastPos.lat, lastPos.lng); if (pr.off < 200) startAlong = Math.max(0, pr.along - 100); }
+      key = 'r' + Math.round(startAlong / 2000) + '|' + Math.round(route.dist);
+      if (!force && key === sg.key && now - sg.t < 300000) return;
+      const pts = routeWindow(startAlong, startAlong + 8000);     // 8 km phía trước trên lộ trình
+      if (pts.length < 2) return;
+      area = 'around:35,' + pts.map(q => q[0].toFixed(5) + ',' + q[1].toFixed(5)).join(',');
+    } else {
+      if (!lastPos) return;
+      key = 'c';
+      if (!force && sg.pos && haversine(sg.pos, lastPos) < 200 && now - sg.t < 90000) return;
+      area = 'around:700,' + lastPos.lat.toFixed(5) + ',' + lastPos.lng.toFixed(5);
+    }
+    sg.busy = true;
+    const q = `[out:json][timeout:25];(
+node(${area})["highway"="speed_camera"];
+node(${area})["enforcement"];
+node(${area})["highway"~"^(stop|give_way|traffic_signals)$"];
+node(${area})["railway"~"^(level_crossing|crossing)$"];
+node(${area})["traffic_calming"];
+node(${area})["highway"="crossing"]["crossing"~"^(zebra|marked|uncontrolled)$"];
+node(${area})["traffic_sign"];
+node(${area})["hazard"];
+nwr(${area})["amenity"~"^(school|kindergarten)$"];
+);out center tags 250;`;
+    try {
+      const j = await overpass(q, { post: true, ms: 25000 });
+      const list = [], seen = new Set();
+      (j.elements || []).forEach(el => {
+        const sgn = classifySign(el);
+        if (sgn && !seen.has(sgn.id)) { seen.add(sgn.id); list.push(sgn); }
+      });
+      if (route) list.forEach(x => { const pr = projectOnRoute(x.lat, x.lng); x.along = pr.along; x.off = pr.off; });
+      sg.list = list; sg.key = key; sg.pos = lastPos ? { lat: lastPos.lat, lng: lastPos.lng } : null;
+      drawSigns();
+      if (force) toast(list.length ? `Đã tải ${list.length} biển báo/điểm cảnh báo trên đoạn đường phía trước` : 'Chưa có dữ liệu biển báo ở khu vực này trên bản đồ OpenStreetMap');
+    } catch (e) {
+      console.warn('Tải biển báo lỗi:', e);
+      if (Date.now() - sg.errT > 120000) { sg.errT = Date.now(); toast('Chưa tải được biển báo (máy chủ bản đồ bận). Sẽ thử lại sau.'); }
+    } finally {
+      sg.t = Date.now();
+      sg.busy = false;
+    }
+  }
+
+  function drawSigns() {
+    signLayer.clearLayers();
+    if (!view.signs) return;
+    const z = map.getZoom();
+    if (z < 12) return;
+    sg.list.forEach(x => {
+      if (x.minor && z < 15) return;
+      const m = L.marker([x.lat, x.lng], {
+        icon: L.divIcon({ className: '', html: `<div class="sg-ic" style="background:${x.color}">${x.icon}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }),
+        keyboard: false, zIndexOffset: 300
+      });
+      m.bindPopup(() => {
+        const d = document.createElement('div');
+        d.style.cssText = 'font:13px/1.4 system-ui,sans-serif;color:#14211c';
+        const b = document.createElement('b'); b.textContent = x.title;
+        const p = document.createElement('div'); p.textContent = x.text;
+        d.appendChild(b); d.appendChild(p);
+        return d;
+      });
+      signLayer.addLayer(m);
+    });
+  }
+  map.on('zoomend', drawSigns);
+
+  function chime() {
+    try {
+      unlockAudio();
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.value = 660; g.gain.value = 0.18;
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + 0.18);
+    } catch (e) {}
+    if (navigator.vibrate) navigator.vibrate(120);
+  }
+  function speak(text) {
+    if (!view.voice || !('speechSynthesis' in window)) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'vi-VN'; u.rate = 1.05;
+      speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  function raiseAlert(x, dist) {
+    sg.active = x; sg.activeAt = Date.now();
+    let text = x.text;
+    if (x.limit && currentSpeed * 3.6 > x.limit) text += `. Bạn đang chạy ${Math.round(currentSpeed * 3.6)} km/h`;
+    saIcon.textContent = x.icon; saTitle.textContent = x.title; saText.textContent = text;
+    saDist.textContent = dist != null ? fmtM(dist) : '';
+    signAlert.hidden = false;
+    if (!x.minor) {
+      chime();
+      speak((dist != null ? 'Phía trước ' + (Math.round(dist / 10) * 10) + ' mét. ' : '') + x.title + '. ' + text);
+    }
+  }
+  function clearAlert() { sg.active = null; signAlert.hidden = true; }
+  function tickAlert() { if (sg.active && Date.now() - sg.activeAt > 15000) clearAlert(); }
+  signAlert.addEventListener('click', clearAlert);
+
+  function announceZone(to) {
+    const info = { in: ['🏘️', 'Vào khu đông dân cư (R.420)'], out: ['🌄', 'Ra khỏi khu đông dân cư (R.421)'], hw: ['🛣️', 'Vào đường cao tốc'] }[to];
+    if (!info) return;
+    const lim = mode === 'moto' ? ` Tốc độ tối đa ${limitKmh} km/h.` : '';
+    raiseAlert({ id: 'z' + Date.now(), icon: info[0], title: info[1], text: 'Ước tính theo dữ liệu bản đồ, hãy theo biển báo thực tế.' + lim }, null);
+  }
+
+  function checkSignsAhead(lat, lng, speed, heading) {
+    if (!view.signs || !sg.list.length) return;
+    const range0 = Math.max(120, Math.min(350, speed * 12));
+    let myAlong = null;
+    if (route) { const pr = projectOnRoute(lat, lng); if (pr.off < 80) myAlong = pr.along; }
+    let best = null;
+    for (const x of sg.list) {
+      const range = Math.max(range0, x.range);
+      let dist = null;
+      if (myAlong != null && x.off != null && x.off <= 45) {
+        const delta = x.along - myAlong;
+        if (delta >= -5 && delta <= range) dist = Math.max(0, delta);
+      } else if (heading != null && speed > 1.5) {
+        const d = haversine({ lat, lng }, x);
+        if (d <= range && angDiff(bearing({ lat, lng }, x), heading) <= 45) dist = d;
+      }
+      if (dist != null && (!best || dist < best.dist)) best = { x, dist };
+    }
+    if (best) {
+      if (!sg.alerted.has(best.x.id)) {
+        if (sg.alerted.size > 500) sg.alerted.clear();
+        sg.alerted.add(best.x.id);
+        raiseAlert(best.x, best.dist);
+      } else if (sg.active && sg.active.id === best.x.id) saDist.textContent = fmtM(best.dist);
+    } else if (sg.active && !String(sg.active.id).startsWith('z') && Date.now() - sg.activeAt > 3000) clearAlert();
+  }
+
+  function applySigns() {
+    if (!view.signs) { signLayer.clearLayers(); clearAlert(); }
+    else { drawSigns(); loadSigns(true); }
+  }
+
+  /* ================= Trạm sạc xe điện: DAT BIKE, TMT-EGREEN, EVG Hub ================= */
+  const BRANDS = {
+    dat: { name: 'DAT BIKE', color: '#f97316', re: /dat\s*-?\s*bike|datbike/i },
+    tmt: { name: 'TMT-EGREEN', color: '#16a34a', re: /\bTMT\b|\be-?\s?green\b/i },
+    evg: { name: 'EVG Hub', color: '#2563eb', re: /\bevg\b|ev\s*group|evglobal/i }
+  };
+  const SOCKET_NAME = {
+    'socket:schuko': 'Ổ cắm dân dụng (Schuko)', 'socket:typee': 'Ổ cắm dân dụng (Type E)', 'socket:typef': 'Ổ cắm dân dụng (Type F)',
+    'socket:nema_5_15': 'Ổ cắm dân dụng (NEMA 5-15)', 'socket:nema_5_20': 'Ổ cắm dân dụng (NEMA 5-20)', 'socket:household': 'Ổ cắm dân dụng',
+    'socket:type2': 'Type 2 (AC ô tô)', 'socket:type2_combo': 'CCS2 (DC ô tô)', 'socket:type1': 'Type 1 (AC ô tô)', 'socket:type1_combo': 'CCS1 (DC ô tô)',
+    'socket:chademo': 'CHAdeMO (DC ô tô)', 'socket:gb_ac': 'GB/T AC', 'socket:gb_dc': 'GB/T DC'
+  };
+  const HOUSEHOLD = ['socket:schuko', 'socket:typee', 'socket:typef', 'socket:nema_5_15', 'socket:nema_5_20', 'socket:household'];
+  const CARSOCK = ['socket:type2', 'socket:type2_combo', 'socket:type1', 'socket:type1_combo', 'socket:chademo', 'socket:gb_ac', 'socket:gb_dc'];
+  const COMPAT = {
+    ok: ['#16a34a', 'Có ổ cắm dân dụng 220V: Era E1 cắm sạc được bằng dây sạc tích hợp trên xe.'],
+    maybe: ['#f59e0b', 'Dành cho xe máy điện nhưng chưa rõ loại ổ cắm. Era E1 cần ổ 220V thông thường, nên hỏi trước.'],
+    no: ['#dc2626', 'Chỉ có đầu sạc dành cho ô tô (CCS2/Type 2/CHAdeMO). Era E1 không cắm sạc được ở đây.'],
+    unknown: ['#f59e0b', 'Chưa có thông tin ổ cắm. Era E1 cần ổ 220V thông thường, nên gọi hỏi trước khi đến.']
+  };
+
+  const chLayer = L.layerGroup().addTo(map);
+  const ch = { cache: new Map(), center: null, t: 0, busy: false, errT: 0 };
+
+  function loadMine() {
+    try { const a = JSON.parse(localStorage.getItem('myChargers') || '[]'); return Array.isArray(a) ? a.filter(x => typeof x.lat === 'number' && typeof x.lng === 'number') : []; }
+    catch (e) { return []; }
+  }
+  function saveMine(a) { try { localStorage.setItem('myChargers', JSON.stringify(a)); } catch (e) {} }
+
+  function classifyStation(el) {
+    const t = el.tags || {};
+    const lat = el.lat != null ? el.lat : (el.center && el.center.lat);
+    const lng = el.lon != null ? el.lon : (el.center && el.center.lon);
+    if (lat == null || lng == null) return null;
+    const text = [t.name, t.brand, t.operator, t.network].filter(Boolean).join(' ');
+    const brand = Object.keys(BRANDS).find(k => BRANDS[k].re.test(text)) || 'other';
+    const yes = k => t[k] && t[k] !== 'no' && t[k] !== '0';
+    const household = HOUSEHOLD.some(yes);
+    const carSock = CARSOCK.some(yes);
+    const moto = t.motorcycle === 'yes' || t.scooter === 'yes';
+    let compat = 'unknown';
+    if (household) compat = 'ok';
+    else if (moto) compat = 'maybe';
+    else if (carSock || brand === 'tmt') compat = 'no';
+    const sockets = [...HOUSEHOLD, ...CARSOCK].filter(yes).map(k => SOCKET_NAME[k]);
+    const addr = [t['addr:housenumber'], t['addr:street'], t['addr:subdistrict'] || t['addr:district'], t['addr:city'] || t['addr:province']].filter(Boolean).join(', ');
+    return {
+      id: el.type[0] + el.id, lat, lng, brand, compat, sockets, addr,
+      name: t.name || (brand !== 'other' ? BRANDS[brand].name : 'Trạm sạc'),
+      brandName: brand !== 'other' ? BRANDS[brand].name : (t.operator || t.brand || t.network || 'Trạm khác'),
+      hours: t.opening_hours || '', capacity: t.capacity || '', fee: t.fee || '', phone: t.phone || t['contact:phone'] || ''
+    };
+  }
+
+  function stationVisible(st) {
+    if (st.brand === 'other') return view.other;
+    return view[st.brand];
+  }
+
+  function stationIcon(color, compat) {
+    return L.divIcon({ className: '', html: `<div class="ch-ic" style="background:${color}">⚡<i class="${compat}"></i></div>`, iconSize: [30, 30], iconAnchor: [15, 15] });
+  }
+
+  function popupNode(st, mine) {
+    const box = document.createElement('div');
+    box.style.cssText = 'min-width:210px;max-width:260px;font:13px/1.45 system-ui,sans-serif;color:#14211c';
+    const add = (txt, css) => { if (!txt) return; const d = document.createElement('div'); d.textContent = txt; if (css) d.style.cssText = css; box.appendChild(d); };
+    add(st.name, 'font-weight:700;font-size:14px');
+    add(st.brandName, 'color:#5b6b64');
+    add(st.addr);
+    if (st.hours) add('Giờ mở cửa: ' + st.hours);
+    if (st.capacity) add('Số cổng sạc: ' + st.capacity);
+    if (st.sockets && st.sockets.length) add('Đầu sạc: ' + st.sockets.join(', '));
+    if (st.fee) add('Tính phí: ' + (st.fee === 'yes' ? 'có' : st.fee === 'no' ? 'không' : st.fee));
+    if (st.phone) add('Điện thoại: ' + st.phone);
+    const cp = COMPAT[st.compat];
+    add('Era E1: ' + cp[1], `margin-top:6px;padding:6px 8px;border-radius:8px;border-left:4px solid ${cp[0]};background:#f4f6f5`);
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:6px;margin-top:8px;flex-wrap:wrap';
+    const go = document.createElement('button');
+    go.textContent = 'Chỉ đường tới đây';
+    go.style.cssText = 'flex:1;padding:7px 8px;border:none;border-radius:8px;background:#0f8f6b;color:#fff;font-weight:600;cursor:pointer';
+    go.addEventListener('click', () => { setPoint('b', st.lat, st.lng, st.name, false); map.closePopup(); });
+    const gm = document.createElement('a');
+    gm.textContent = 'Google Maps';
+    gm.href = `https://www.google.com/maps/dir/?api=1&destination=${st.lat},${st.lng}`;
+    gm.target = '_blank'; gm.rel = 'noopener noreferrer';
+    gm.style.cssText = 'padding:7px 8px;border-radius:8px;background:#eef2f0;color:#14211c;text-decoration:none;font-weight:600';
+    row.appendChild(go); row.appendChild(gm);
+    if (mine) {
+      const del = document.createElement('button');
+      del.textContent = 'Xóa';
+      del.style.cssText = 'padding:7px 10px;border:none;border-radius:8px;background:#fde8e4;color:#b3261e;font-weight:600;cursor:pointer';
+      del.addEventListener('click', () => { saveMine(loadMine().filter(x => x.id !== st.id)); map.closePopup(); drawChargers(); });
+      row.appendChild(del);
+    }
+    box.appendChild(row);
+    L.DomEvent.disableClickPropagation(box);
+    return box;
+  }
+
+  function drawChargers() {
+    chLayer.clearLayers();
+    if (!view.chg) return;
+    ch.cache.forEach(st => {
+      if (!stationVisible(st)) return;
+      const color = st.brand === 'other' ? '#6b7280' : BRANDS[st.brand].color;
+      L.marker([st.lat, st.lng], { icon: stationIcon(color, st.compat), keyboard: false, zIndexOffset: 500 })
+        .bindPopup(() => popupNode(st, false)).addTo(chLayer);
+    });
+    loadMine().forEach(m => {
+      const st = { id: m.id, lat: m.lat, lng: m.lng, name: m.name, brandName: 'Điểm sạc do bạn thêm', brand: 'custom', compat: m.has220 ? 'ok' : 'unknown', sockets: [], addr: '' };
+      L.marker([m.lat, m.lng], { icon: stationIcon('#9333ea', st.compat), keyboard: false, zIndexOffset: 500 })
+        .bindPopup(() => popupNode(st, true)).addTo(chLayer);
+    });
+  }
+
+  async function loadChargers(force) {
+    if (!view.chg || ch.busy) return;
+    if (map.getZoom() < 11) return;
+    const c = map.getCenter();
+    if (!force && ch.center && haversine(ch.center, { lat: c.lat, lng: c.lng }) < 6000 && Date.now() - ch.t < 600000) return;
+    ch.busy = true;
+    const la = c.lat.toFixed(5), lo = c.lng.toFixed(5);
+    const re = 'dat ?-?bike|datbike|tmt|e-?green|e green|evg|ev group|evglobal';
+    const near = `(around:20000,${la},${lo})`;
+    const q = `[out:json][timeout:25];(
+nwr["amenity"="charging_station"]["operator"~"${re}",i]${near};
+nwr["amenity"="charging_station"]["brand"~"${re}",i]${near};
+nwr["amenity"="charging_station"]["name"~"${re}",i]${near};
+nwr["amenity"="charging_station"]["network"~"${re}",i]${near};
+nwr["amenity"="charging_station"]["socket:schuko"]${near};
+nwr["amenity"="charging_station"]["motorcycle"="yes"]${near};
+nwr["amenity"="charging_station"]["scooter"="yes"]${near};
+);out center tags 300;`;
+    try {
+      const j = await overpass(q, { post: true, ms: 25000 });
+      (j.elements || []).forEach(el => { const st = classifyStation(el); if (st) ch.cache.set(st.id, st); });
+      ch.center = { lat: c.lat, lng: c.lng }; ch.t = Date.now();
+      drawChargers();
+      const n = [...ch.cache.values()].filter(stationVisible).length;
+      if (force) toast(n ? `Tìm thấy ${n} trạm sạc trong bán kính 20 km` : 'Chưa có trạm DAT BIKE / TMT-EGREEN / EVG trong dữ liệu OpenStreetMap quanh đây. Bạn có thể tự thêm điểm sạc ở ⚙.', 6500);
+    } catch (e) {
+      console.warn('Tải trạm sạc lỗi:', e);
+      ch.t = Date.now() - 540000;   // thử lại sau ~1 phút
+      if (Date.now() - ch.errT > 120000) { ch.errT = Date.now(); toast('Chưa tải được trạm sạc (máy chủ bản đồ bận). Sẽ thử lại sau.'); }
+    } finally { ch.busy = false; }
+  }
+
+  function applyChg() {
+    if (!view.chg) chLayer.clearLayers();
+    else { drawChargers(); loadChargers(true); }
+  }
+
+  // Thêm điểm sạc thủ công (lưu trên thiết bị)
+  function handleAddCharger(latlng) {
+    addMode = false;
+    $('map').classList.remove('picking');
+    const box = document.createElement('div');
+    box.style.cssText = 'min-width:210px;font:13px system-ui,sans-serif;color:#14211c';
+    const inp = document.createElement('input');
+    inp.type = 'text'; inp.placeholder = 'Tên điểm sạc (vd: Quán ABC)';
+    inp.style.cssText = 'width:100%;padding:7px;margin-bottom:6px;box-sizing:border-box;border:1px solid #ccd5d0;border-radius:8px';
+    const lab = document.createElement('label');
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = true;
+    lab.appendChild(cb); lab.appendChild(document.createTextNode(' Có ổ cắm 220V'));
+    const ok = document.createElement('button');
+    ok.textContent = 'Lưu điểm sạc';
+    ok.style.cssText = 'display:block;width:100%;margin-top:8px;padding:8px;border:none;border-radius:8px;background:#0f8f6b;color:#fff;font-weight:600;cursor:pointer';
+    ok.addEventListener('click', () => {
+      const a = loadMine();
+      a.push({ id: 'm' + Date.now(), name: inp.value.trim() || 'Điểm sạc của tôi', lat: latlng.lat, lng: latlng.lng, has220: cb.checked });
+      saveMine(a); map.closePopup(); drawChargers(); toast('Đã lưu điểm sạc');
+    });
+    box.appendChild(inp); box.appendChild(lab); box.appendChild(ok);
+    L.DomEvent.disableClickPropagation(box);
+    L.popup().setLatLng(latlng).setContent(box).openOn(map);
+  }
+
+  // Liên kết giao diện
+  (function bindView() {
+    const ids = { signs: 'chkSigns', voice: 'chkVoice', dat: 'chkDat', tmt: 'chkTmt', evg: 'chkEvg', other: 'chkOther' };
+    function sync() {
+      Object.keys(ids).forEach(k => { $(ids[k]).checked = view[k]; });
+      $('signBtn').classList.toggle('on', view.signs);
+      $('chgBtn').classList.toggle('on', view.chg);
+    }
+    sync();
+    Object.keys(ids).forEach(k => $(ids[k]).addEventListener('change', () => {
+      view[k] = $(ids[k]).checked; saveView(); sync();
+      if (k === 'signs') applySigns(); else if (k !== 'voice') drawChargers();
+    }));
+    $('signBtn').addEventListener('click', () => {
+      view.signs = !view.signs; saveView(); sync(); applySigns();
+      toast(view.signs ? 'Đã bật biển báo và cảnh báo' : 'Đã tắt biển báo và cảnh báo', 2200);
+    });
+    $('chgBtn').addEventListener('click', () => {
+      view.chg = !view.chg; saveView(); sync(); applyChg();
+      toast(view.chg ? 'Đã bật trạm sạc xe điện' : 'Đã tắt trạm sạc xe điện', 2200);
+    });
+    $('addChargerBtn').addEventListener('click', () => {
+      addMode = true;
+      $('map').classList.add('picking');
+      $('cfgBox').hidden = true;
+      card.classList.add('collapsed'); $('toggleCard').textContent = '▾';
+      toast('Chạm vào bản đồ tại vị trí điểm sạc muốn thêm', 6000);
+    });
+  })();
+
+  (function bindBase() {
+    let sat = false;
+    try { sat = localStorage.getItem('basemap') === 'sat'; } catch (e) {}
+    function apply() {
+      if (sat) { map.removeLayer(osmLayer); satLayer.addTo(map); }
+      else { map.removeLayer(satLayer); osmLayer.addTo(map); }
+      $('layerBtn').classList.toggle('on', sat);
+      try { localStorage.setItem('basemap', sat ? 'sat' : 'osm'); } catch (e) {}
+    }
+    apply();
+    $('layerBtn').addEventListener('click', () => { sat = !sat; apply(); toast(sat ? 'Bản đồ vệ tinh' : 'Bản đồ thường', 1800); });
+  })();
+
+  let moveT = null;
+  map.on('moveend', () => { clearTimeout(moveT); moveT = setTimeout(() => loadChargers(false), 1200); });
+  drawChargers();
 
   /* ================= Tiện ích ================= */
   function haversine(a, b) {
@@ -1391,6 +1988,11 @@ nwr(around:120,${la},${lo})["building"];out count;`;
     setStatus(`Đang theo dõi · độ chính xác ~${Math.round(c.accuracy)} m`, 'live');
     updateRouteProgress(p.lat, p.lng);
     maybeDetect(p.lat, p.lng);
+    let hd = null;
+    if (c.heading != null && !isNaN(c.heading) && inst > 1) hd = c.heading;
+    else if (prev && haversine(prev, p) > 4) hd = bearing(prev, p);
+    checkSignsAhead(p.lat, p.lng, Math.max(currentSpeed, inst), hd);
+    loadSigns(false);
     render();
   }
 
