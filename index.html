@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Theo dõi vị trí trực tiếp</title>
+<title>Chỉ đường &amp; theo dõi vị trí trực tiếp</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
   :root {
@@ -15,7 +15,9 @@
     --accent: #0f8f6b;
     --accent-ink: #ffffff;
     --danger: #c8412b;
+    --route: #3b82f6;
     --shadow: 0 -8px 30px rgba(10, 30, 22, .18);
+    --shadow-top: 0 6px 24px rgba(10, 30, 22, .2);
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -27,7 +29,9 @@
       --accent: #2fc795;
       --accent-ink: #06231a;
       --danger: #ff7a5f;
+      --route: #6aa3ff;
       --shadow: 0 -8px 30px rgba(0, 0, 0, .5);
+      --shadow-top: 0 6px 24px rgba(0, 0, 0, .5);
     }
   }
   * { box-sizing: border-box; }
@@ -39,107 +43,284 @@
     overflow: hidden;
   }
   #map { position: absolute; inset: 0; z-index: 0; }
+  #map.picking { cursor: crosshair; }
+  button { font: inherit; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
-  /* Bảng điều khiển */
+  /* ===== Thẻ lộ trình (trên cùng) ===== */
+  .route-card {
+    position: absolute; z-index: 1100;
+    top: calc(10px + env(safe-area-inset-top, 0px)); left: 10px; right: 10px;
+    max-width: 540px; margin: 0 auto;
+    background: var(--panel); border-radius: 16px; box-shadow: var(--shadow-top);
+    padding: 10px;
+  }
+  .route-fields { display: flex; gap: 6px; align-items: center; }
+  .route-inputs { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .field {
+    position: relative; display: flex; align-items: center; gap: 8px;
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px;
+    padding: 0 4px 0 10px;
+  }
+  .field:focus-within { border-color: var(--accent); }
+  .pin {
+    width: 22px; height: 22px; border-radius: 50%; flex: none;
+    display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #fff;
+  }
+  .pin.a { background: #0f8f6b; }
+  .pin.b { background: #d4442e; }
+  .field input {
+    flex: 1; min-width: 0; border: none; background: transparent; color: var(--ink);
+    font-size: 15px; padding: 11px 0; outline: none;
+  }
+  .field input:focus-visible { outline: none; }
+  .icon {
+    flex: none; width: 34px; height: 34px; border: none; border-radius: 9px;
+    background: transparent; color: var(--ink-soft); font-size: 16px; cursor: pointer;
+  }
+  .icon:hover { color: var(--ink); background: var(--line); }
+  .icon.active { background: var(--accent); color: var(--accent-ink); }
+  .swap { width: 38px; height: 38px; font-size: 18px; background: var(--panel-2); border: 1px solid var(--line); }
+
+  .suggest {
+    position: absolute; left: 0; right: 0; top: 100%; margin: 4px 0 0; padding: 0; list-style: none;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.25); z-index: 1300; max-height: 220px; overflow-y: auto;
+  }
+  .suggest li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; font-size: 14px; cursor: pointer; border-bottom: 1px solid var(--line); line-height: 1.35; }
+  .suggest li .ico { flex: none; width: 20px; text-align: center; font-size: 14px; opacity: .75; }
+  .suggest li .txt { flex: 1; min-width: 0; }
+  .suggest li .txt b { font-weight: 700; }
+  .suggest li:last-child { border-bottom: none; }
+  .suggest li:hover, .suggest li:focus, .suggest li.hl { background: var(--panel-2); outline: none; }
+  .suggest li small { display: block; color: var(--ink-soft); font-size: 12px; }
+  .suggest li.empty { display: block; color: var(--ink-soft); cursor: default; }
+
+  .route-card.collapsed .route-body { display: none; }
+  .modes { display: flex; gap: 6px; margin-top: 8px; }
+  .mode {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px;
+    padding: 6px 2px; border-radius: 10px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--panel-2); color: var(--ink-soft); font-size: 12px;
+  }
+  .mode span { font-size: 18px; line-height: 1.2; }
+  .mode.active { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+
+  .route-sum { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 13.5px; }
+  .route-card.collapsed .route-sum { margin-top: 0; }
+  #sumText { flex: 1; min-width: 0; line-height: 1.35; }
+  #sumText.err { color: var(--danger); }
+  .sum-btns { display: flex; gap: 6px; flex: none; }
+  .sum-btns button {
+    border: 1px solid var(--line); background: var(--panel-2); color: var(--ink);
+    border-radius: 9px; padding: 6px 10px; font-size: 13px; cursor: pointer;
+  }
+
+  .cfg-box { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .cfg-box[hidden] { display: none; }
+  .cfg-box select, .cfg-box input {
+    flex: 1 1 40%; min-width: 0; background: var(--panel-2); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 9px; padding: 8px; font: inherit; font-size: 13px;
+  }
+  .cfg-box button {
+    border: none; background: var(--accent); color: var(--accent-ink); border-radius: 9px;
+    padding: 8px 14px; font-weight: 600; cursor: pointer;
+  }
+  .cfg-box input:disabled { opacity: .5; }
+
+  /* ===== Chọn giới hạn tốc độ (trong thẻ lộ trình) ===== */
+  .limit-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .limit-row[hidden] { display: none; }
+  .limit-row select {
+    flex: 1 1 30%; min-width: 0; background: var(--panel-2); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 9px; padding: 7px 6px; font: inherit; font-size: 12.5px;
+  }
+  .limit-row select:disabled { opacity: .5; }
+  .limit-row .chk { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-soft); }
+  .limit-note { flex-basis: 100%; font-size: 11.5px; color: var(--ink-soft); line-height: 1.35; }
+
+  /* ===== Bảng tốc độ (dưới cùng, gọn) ===== */
   .panel {
     position: absolute; left: 0; right: 0; bottom: 0; z-index: 1000;
-    background: var(--panel);
-    border-radius: 20px 20px 0 0;
-    box-shadow: var(--shadow);
-    padding: 14px 18px calc(16px + env(safe-area-inset-bottom, 0px));
+    background: var(--panel); border-radius: 16px 16px 0 0; box-shadow: var(--shadow);
+    padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
     max-width: 560px; margin: 0 auto;
   }
-  .grab { width: 38px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 10px; }
-
-  .speed-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
-  .speed { display: flex; align-items: baseline; gap: 8px; }
+  .top-row { display: flex; align-items: center; gap: 8px; }
+  .speed { display: flex; align-items: baseline; gap: 6px; }
   .speed-value {
     font-family: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
-    font-weight: 600; font-size: clamp(76px, 22vw, 110px); line-height: .85;
+    font-weight: 600; font-size: clamp(46px, 13vw, 60px); line-height: 1;
     letter-spacing: -1px; font-variant-numeric: tabular-nums;
   }
+  .panel.over .speed-value { color: var(--danger); }
+  .speed-limit { font-size: .6em; font-weight: 500; letter-spacing: 0; color: var(--ink-soft); margin-left: 2px; }
+  .panel.over .speed-limit { color: var(--danger); }
+  .speed-limit[hidden] { display: none; }
   .unit-btn {
-    font: inherit; font-size: 15px; font-weight: 600; color: var(--ink-soft);
+    font-size: 13px; font-weight: 600; color: var(--ink-soft);
     background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px;
-    padding: 6px 12px; cursor: pointer;
+    padding: 4px 10px; cursor: pointer;
   }
   .unit-btn:hover { color: var(--ink); }
 
-  .status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-soft); margin: 10px 0 12px; min-height: 20px; }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line); flex: none; }
+  .limit {
+    margin-left: auto; width: 46px; height: 46px; border-radius: 50%; flex: none; padding: 0;
+    border: 4px solid #d4261c; background: #fff; color: #111; font-weight: 700; font-size: 16px;
+    display: grid; place-items: center; cursor: pointer; font-variant-numeric: tabular-nums;
+  }
+  .limit[hidden] { display: none; }
+  .panel.over .limit { animation: blink .7s steps(2) infinite; }
+  @keyframes blink { 50% { background: #ffc9c2; } }
+  .warn {
+    background: var(--danger); color: #fff; border-radius: 8px;
+    padding: 5px 10px; font-size: 13px; font-weight: 600; margin-top: 4px;
+  }
+  .warn[hidden] { display: none; }
+
+  .status { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-soft); margin: 6px 0; min-height: 18px; }
+  .status #statusText { flex: 1; min-width: 0; line-height: 1.3; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); flex: none; }
   .dot.live { background: var(--accent); box-shadow: 0 0 0 0 var(--accent); animation: pulse 1.8s infinite; }
   .dot.err { background: var(--danger); }
-  @keyframes pulse { 70% { box-shadow: 0 0 0 9px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
-  @media (prefers-reduced-motion: reduce) { .dot.live { animation: none; } }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 8px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+  @media (prefers-reduced-motion: reduce) { .dot.live, .panel.over .limit { animation: none; } }
 
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
-  .stat { background: var(--panel-2); border-radius: 12px; padding: 9px 8px; text-align: center; min-width: 0; }
-  .stat b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .stat span { font-size: 11.5px; color: var(--ink-soft); }
+  .legend { flex: none; width: 60px; font-size: 10px; }
+  .legend .bar { height: 5px; border-radius: 3px;
+    background: linear-gradient(90deg, hsl(190 75% 42%), hsl(95 70% 42%), hsl(45 90% 50%), hsl(8 80% 52%)); }
+  .legend .ticks { display: flex; justify-content: space-between; margin-top: 1px; }
 
-  .actions { display: flex; gap: 8px; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
+  .stat { background: var(--panel-2); border-radius: 10px; padding: 4px 4px; text-align: center; min-width: 0; }
+  .stat b { display: block; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .stat span { font-size: 10.5px; color: var(--ink-soft); }
+
+  .actions { display: flex; gap: 6px; }
   button.btn {
-    font: inherit; font-weight: 600; font-size: 15px; cursor: pointer;
-    border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink);
-    padding: 12px 14px;
+    font-weight: 600; font-size: 13.5px; cursor: pointer;
+    border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink);
+    padding: 8px 12px;
   }
-  button.btn.main { flex: 1; background: var(--accent); color: var(--accent-ink); border-color: transparent; font-size: 16px; }
+  button.btn.main { flex: 1; background: var(--accent); color: var(--accent-ink); border-color: transparent; font-size: 15px; }
   button.btn.main.stop { background: var(--danger); color: #fff; }
   button.btn:disabled { opacity: .45; cursor: not-allowed; }
-  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
-  /* Chú giải tốc độ */
-  .legend {
-    position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 12px; z-index: 1000;
-    background: var(--panel); color: var(--ink); border-radius: 12px; padding: 8px 12px;
-    font-size: 12px; box-shadow: 0 2px 12px rgba(0,0,0,.18);
-  }
-  .legend .bar { width: 130px; height: 7px; border-radius: 4px; margin: 5px 0 3px;
-    background: linear-gradient(90deg, hsl(190 75% 42%), hsl(95 70% 42%), hsl(45 90% 50%), hsl(8 80% 52%)); }
-  .legend .ticks { display: flex; justify-content: space-between; color: var(--ink-soft); }
-
-  .map-btns {
-    position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: 12px; z-index: 1000;
-    display: flex; flex-direction: column; gap: 8px;
-  }
+  .map-btns { position: absolute; right: 14px; top: -56px; }
   .map-btns button {
     width: 44px; height: 44px; border-radius: 12px; border: none; cursor: pointer;
-    background: var(--panel); color: var(--ink); font-size: 18px;
-    box-shadow: 0 2px 12px rgba(0,0,0,.18);
+    background: var(--panel); color: var(--ink); font-size: 18px; box-shadow: 0 2px 12px rgba(0,0,0,.25);
   }
   .map-btns button.on { background: var(--accent); color: var(--accent-ink); }
 
+  /* ===== Marker ===== */
   .me-icon { position: relative; }
   .me-icon i { position: absolute; inset: 0; border-radius: 50%; background: #0f8f6b; border: 3px solid #fff; box-shadow: 0 1px 6px rgba(0,0,0,.4); }
   .me-icon u { position: absolute; left: 50%; top: -9px; width: 0; height: 0; margin-left: -6px; text-decoration: none;
     border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 10px solid #0f8f6b;
-    transform-origin: 6px 19px; }
+    transform-origin: 6px 20px; }
+  .pt-icon div {
+    width: 30px; height: 30px; border-radius: 50%; border: 3px solid #fff; color: #fff;
+    display: grid; place-items: center; font-weight: 700; font-size: 13px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.45);
+  }
+  .pt-icon.a div { background: #0f8f6b; }
+  .pt-icon.b div { background: #d4442e; }
+
 </style>
 </head>
 <body>
 
 <div id="map" aria-label="Bản đồ"></div>
 
-<div class="legend" aria-hidden="true">
-  Màu vết đi theo tốc độ
-  <div class="bar"></div>
-  <div class="ticks"><span>chậm</span><span>nhanh</span></div>
-</div>
-
-<div class="map-btns">
-  <button id="followBtn" class="on" title="Bản đồ bám theo vị trí" aria-label="Bám theo vị trí">◎</button>
-</div>
-
-<section class="panel" aria-live="polite">
-  <div class="grab"></div>
-  <div class="speed-row">
-    <div class="speed">
-      <div class="speed-value" id="speed">0</div>
-      <button class="unit-btn" id="unitBtn" title="Đổi đơn vị tốc độ">km/h</button>
+<!-- ===== Lộ trình ===== -->
+<section class="route-card" id="routeCard" aria-label="Lộ trình">
+  <div class="route-body">
+    <div class="route-fields">
+      <div class="route-inputs">
+        <div class="field">
+          <span class="pin a">A</span>
+          <input id="inA" type="text" placeholder="Điểm bắt đầu" autocomplete="off" enterkeyhint="search" value="Vị trí của tôi" aria-label="Điểm bắt đầu">
+          <button class="icon" id="meA" title="Dùng vị trí của tôi" aria-label="Dùng vị trí của tôi">⌖</button>
+          <button class="icon" id="pickA" title="Chọn trên bản đồ" aria-label="Chọn điểm bắt đầu trên bản đồ">📍</button>
+          <ul class="suggest" id="sugA" hidden></ul>
+        </div>
+        <div class="field">
+          <span class="pin b">B</span>
+          <input id="inB" type="text" placeholder="Điểm đến (gõ tên địa điểm hoặc địa chỉ)" autocomplete="off" enterkeyhint="search" aria-label="Điểm đến">
+          <button class="icon" id="pickB" title="Chọn trên bản đồ" aria-label="Chọn điểm đến trên bản đồ">📍</button>
+          <ul class="suggest" id="sugB" hidden></ul>
+        </div>
+      </div>
+      <button class="icon swap" id="swapBtn" title="Đổi chiều" aria-label="Đổi điểm đi và điểm đến">⇅</button>
+    </div>
+    <div class="modes" role="radiogroup" aria-label="Phương tiện">
+      <button class="mode active" data-mode="car" role="radio" aria-checked="true"><span>🚗</span>Ô tô</button>
+      <button class="mode" data-mode="moto" role="radio" aria-checked="false"><span>🛵</span>Xe máy</button>
+      <button class="mode" data-mode="bike" role="radio" aria-checked="false"><span>🚲</span>Xe đạp</button>
+      <button class="mode" data-mode="foot" role="radio" aria-checked="false"><span>🚶</span>Đi bộ</button>
+    </div>
+    <div class="limit-row" id="limitRow" hidden>
+      <select id="selVeh" aria-label="Loại xe">
+        <option value="moto">Mô tô (trên 50cc)</option>
+        <option value="gm">Xe gắn máy (đến 50cc)</option>
+      </select>
+      <select id="selArea" aria-label="Khu vực">
+        <option value="in">Khu đông dân cư</option>
+        <option value="out">Ngoài khu đông dân cư</option>
+        <option value="hw">Đường cao tốc</option>
+      </select>
+      <select id="selRoad" aria-label="Loại đường">
+        <option value="two">Đường hai chiều</option>
+        <option value="dual">Đường đôi</option>
+      </select>
+      <label class="chk"><input type="checkbox" id="chkSound" checked> Âm báo khi vượt tốc độ</label>
+      <div class="limit-note" id="limitNote"></div>
     </div>
   </div>
+  <div class="route-sum">
+    <span id="sumText">Nhập điểm đến hoặc chọn trên bản đồ để tìm đường.</span>
+    <span class="sum-btns">
+      <button id="cfgBtn" title="Cài đặt nguồn tìm kiếm địa điểm" aria-label="Cài đặt tìm kiếm">⚙</button>
+      <button id="clearRoute" hidden>Xóa</button>
+      <button id="toggleCard" title="Thu gọn / mở rộng" aria-label="Thu gọn hoặc mở rộng lộ trình">▴</button>
+    </span>
+  </div>
+  <div class="cfg-box" id="cfgBox" hidden>
+    <select id="cfgProv" aria-label="Nguồn tìm kiếm địa điểm">
+      <option value="osm">Miễn phí (OpenStreetMap)</option>
+      <option value="google">Google Places</option>
+      <option value="goong">Goong (Việt Nam)</option>
+      <option value="mapbox">Mapbox</option>
+    </select>
+    <input id="cfgKey" type="password" placeholder="Dán API key" autocomplete="off" spellcheck="false" aria-label="API key">
+    <button id="cfgSave">Lưu</button>
+    <div class="limit-note" id="cfgNote"></div>
+  </div>
+</section>
 
-  <div class="status"><span class="dot" id="dot"></span><span id="statusText">Chưa bắt đầu. Nhấn “Bắt đầu theo dõi” và cho phép truy cập vị trí.</span></div>
+<!-- ===== Tốc độ ===== -->
+<section class="panel" id="panel" aria-live="polite">
+  <div class="map-btns">
+    <button id="followBtn" class="on" title="Bản đồ bám theo vị trí" aria-label="Bám theo vị trí">◎</button>
+  </div>
+  <div class="top-row">
+    <div class="speed">
+      <div class="speed-value"><span id="speed">0</span><span class="speed-limit" id="speedLimit" hidden>/50</span></div>
+      <button class="unit-btn" id="unitBtn" title="Đổi đơn vị tốc độ">km/h</button>
+    </div>
+    <button class="limit" id="limitBadge" title="Tốc độ tối đa cho phép (nhấn để đổi loại xe, khu vực, loại đường)" aria-label="Tốc độ tối đa cho phép" hidden>50</button>
+  </div>
+  <div class="warn" id="warn" hidden></div>
+
+  <div class="status">
+    <span class="dot" id="dot"></span>
+    <span id="statusText">Chưa bắt đầu. Nhấn “Bắt đầu theo dõi” và cho phép truy cập vị trí.</span>
+    <div class="legend" aria-hidden="true">
+      <div class="bar"></div>
+      <div class="ticks"><span>chậm</span><span>nhanh</span></div>
+    </div>
+  </div>
 
   <div class="stats">
     <div class="stat"><b id="dist">0.00</b><span id="distUnit">km</span></div>
@@ -150,8 +331,8 @@
 
   <div class="actions">
     <button class="btn main" id="startBtn">Bắt đầu theo dõi</button>
-    <button class="btn" id="gpxBtn" disabled>Xuất GPX</button>
-    <button class="btn" id="resetBtn" disabled>Xóa</button>
+    <button class="btn" id="gpxBtn" disabled>GPX</button>
+    <button class="btn" id="resetBtn" disabled>Xóa vết</button>
   </div>
 </section>
 
@@ -160,16 +341,18 @@
 (function () {
   'use strict';
 
-  // ---------- Bản đồ ----------
-  const map = L.map('map', { zoomControl: false }).setView([16.05, 108.2], 6); // Việt Nam
-  L.control.zoom({ position: 'topright' }).addTo(map);
+  /* ================= Bản đồ ================= */
+  const map = L.map('map', { zoomControl: false }).setView([16.05, 108.2], 6);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
   }).addTo(map);
+  map.attributionControl.setPosition('topleft');
+  map.createPane('routePane').style.zIndex = 350;   // lộ trình nằm dưới vết đi thực tế
 
-  // ---------- Trạng thái ----------
   const $ = id => document.getElementById(id);
+
+  /* ================= Trạng thái chung ================= */
   const el = {
     speed: $('speed'), unitBtn: $('unitBtn'), dot: $('dot'), status: $('statusText'),
     dist: $('dist'), distUnit: $('distUnit'), time: $('time'), avg: $('avg'), avgLabel: $('avgLabel'),
@@ -177,29 +360,734 @@
     reset: $('resetBtn'), follow: $('followBtn')
   };
 
-  let watchId = null;
-  let tracking = false;
-  let follow = true;
-  let unit = 'kmh'; // 'kmh' | 'mph' | 'ms'
-  let points = [];          // {lat, lng, t, speed(m/s), acc}
-  let totalDist = 0;        // mét
-  let maxSpeed = 0;         // m/s
-  let currentSpeed = 0;     // m/s (đã làm mượt)
-  let startTime = null;
-  let elapsedBefore = 0;    // ms tích lũy từ các lần dừng trước
-  let tickTimer = null;
-  let wakeLock = null;
-
+  let watchId = null, tracking = false, follow = true;
+  let unit = 'kmh';
+  let points = [], totalDist = 0, maxSpeed = 0, currentSpeed = 0;
+  let startTime = null, elapsedBefore = 0, tickTimer = null, wakeLock = null;
   let marker = null, accCircle = null;
+  let lastPos = null;                       // {lat, lng, t} vị trí thật gần nhất
   const segments = L.layerGroup().addTo(map);
 
-  const UNITS = {
-    kmh: { label: 'km/h', k: 3.6 },
-    mph: { label: 'mph', k: 2.23694 },
-    ms:  { label: 'm/s', k: 1 }
-  };
+  const UNITS = { kmh: { label: 'km/h', k: 3.6 }, mph: { label: 'mph', k: 2.23694 }, ms: { label: 'm/s', k: 1 } };
 
-  // ---------- Tiện ích ----------
+  /* ================= Lộ trình ================= */
+  const MODES = {
+    car:  { label: 'Ô tô',    path: 'routed-car',  maxKmh: 80 },
+    moto: { label: 'Xe máy',  path: 'routed-car',  maxKmh: 60 },   // dùng mạng đường ô tô
+    bike: { label: 'Xe đạp',  path: 'routed-bike', maxKmh: 30 },
+    foot: { label: 'Đi bộ',   path: 'routed-foot', maxKmh: 10 }
+  };
+  let mode = 'car';
+  let startPt = { me: true, lat: null, lng: null, label: 'Vị trí của tôi' };
+  let endPt = null;
+  let route = null;           // {coords, cum, dist, dur}
+  let routeLine = null, mk = { a: null, b: null };
+  let routeToken = 0, pickTarget = null;
+  let lastReroute = 0, arrived = false, rerouting = false;
+
+  const card = $('routeCard');
+  const sumText = $('sumText');
+
+  function setSum(text, isErr) {
+    sumText.textContent = text;
+    sumText.className = isErr ? 'err' : '';
+  }
+
+  function fmtDist(m) { return m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(m < 10000 ? 1 : 0) + ' km'; }
+  function fmtDur(s) {
+    const m = Math.round(s / 60);
+    if (m < 1) return '< 1 phút';
+    if (m < 60) return m + ' phút';
+    const h = Math.floor(m / 60), r = m % 60;
+    return r ? `${h} giờ ${r} phút` : `${h} giờ`;
+  }
+  function clockAfter(sec) {
+    return new Date(Date.now() + sec * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function geoProblem() {
+    if (!('geolocation' in navigator)) return 'Trình duyệt này không hỗ trợ định vị.';
+    if (window.self !== window.top) return 'Trang đang chạy trong khung nhúng nên bị chặn định vị. Hãy mở file trong tab riêng của trình duyệt.';
+    if (!window.isSecureContext && location.protocol !== 'file:') return 'Định vị chỉ hoạt động trên HTTPS hoặc localhost.';
+    return null;
+  }
+
+  function getMyPos() {
+    return new Promise((resolve, reject) => {
+      if (lastPos && Date.now() - lastPos.t < 15000) return resolve(lastPos);
+      const problem = geoProblem();
+      if (problem) return reject(new Error(problem));
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          lastPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, t: Date.now() };
+          resolve(lastPos);
+        },
+        err => reject(new Error(err.code === 1
+          ? 'Chưa có quyền truy cập vị trí. Hãy cho phép vị trí hoặc chọn điểm bắt đầu khác.'
+          : 'Không lấy được vị trí hiện tại. Hãy chọn điểm bắt đầu khác.')),
+        { enableHighAccuracy: false, maximumAge: 30000, timeout: 10000 }
+      );
+    });
+  }
+
+  function ptIcon(which) {
+    return L.divIcon({ className: 'pt-icon ' + which, html: `<div>${which.toUpperCase()}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] });
+  }
+
+  function putMarker(which, lat, lng) {
+    if (!mk[which]) {
+      mk[which] = L.marker([lat, lng], { icon: ptIcon(which), draggable: true, zIndexOffset: 800, title: which === 'a' ? 'Điểm bắt đầu (kéo để đổi)' : 'Điểm đến (kéo để đổi)' }).addTo(map);
+      mk[which].on('dragend', () => {
+        const ll = mk[which].getLatLng();
+        setPoint(which, ll.lat, ll.lng, 'Điểm đã chọn', false);
+        reverseLabel(which, ll.lat, ll.lng);
+      });
+    } else {
+      mk[which].setLatLng([lat, lng]);
+    }
+  }
+
+  function setPoint(which, lat, lng, label, isMe) {
+    const pt = { me: !!isMe, lat, lng, label };
+    if (which === 'a') startPt = pt; else endPt = pt;
+    putMarker(which, lat, lng);
+    $(which === 'a' ? 'inA' : 'inB').value = label;
+    $(which === 'a' ? 'sugA' : 'sugB').hidden = true;
+    $('clearRoute').hidden = false;
+    if (endPt && (startPt.lat != null || startPt.me)) findRoute();
+    else if (!endPt) setSum('Chọn điểm đến để tìm đường.');
+    else setSum('Chọn điểm bắt đầu.');
+  }
+
+  /* ---------- Tìm & gợi ý địa điểm (Photon, dự phòng Nominatim) ---------- */
+  function biasPoint() {
+    if (lastPos) return { lat: lastPos.lat, lng: lastPos.lng };
+    const c = map.getCenter();
+    return { lat: c.lat, lng: c.lng };
+  }
+
+  function shortName(name) { return name.split(', ').slice(0, 3).join(', '); }
+
+  async function fetchJson(url, signal, ms, opts) {
+    const ctl = new AbortController();
+    let timedOut = false;
+    const t = setTimeout(() => { timedOut = true; ctl.abort(); }, ms || 7000);
+    const onAbort = () => ctl.abort();
+    signal.addEventListener('abort', onAbort);
+    try {
+      const r = await fetch(url, Object.assign({ signal: ctl.signal }, opts || {}));
+      if (!r.ok) { const err = new Error('http ' + r.status); err.status = r.status; throw err; }
+      return await r.json();
+    } catch (e) {
+      if (signal.aborted) throw e;
+      if (timedOut) { const te = new Error('timeout'); te.kind = 'timeout'; throw te; }
+      if (e instanceof TypeError) e.kind = 'network';
+      throw e;
+    } finally {
+      clearTimeout(t);
+      signal.removeEventListener('abort', onAbort);
+    }
+  }
+
+  function uniq(arr) { return arr.filter((x, i) => x && arr.indexOf(x) === i); }
+
+  async function provPhoton(q, b, signal) {
+    const j = await fetchJson(`https://photon.komoot.io/api/?limit=6&lat=${b.lat.toFixed(4)}&lon=${b.lng.toFixed(4)}&q=${encodeURIComponent(q)}`, signal);
+    const out = [];
+    (j.features || []).forEach(f => {
+      const pr = f.properties || {};
+      const title = pr.name || [pr.housenumber, pr.street].filter(Boolean).join(' ');
+      if (!title || !f.geometry) return;
+      const area = pr.district || pr.city || pr.county || pr.state || '';
+      const sub = uniq([pr.name && pr.street ? pr.street : null, pr.district, pr.city || pr.county, pr.state, pr.country]).filter(x => x !== title);
+      out.push({ title, sub: sub.join(', '), label: uniq([title, area]).join(', '), lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] });
+    });
+    return out;
+  }
+
+  async function provNominatim(q, b, signal) {
+    const vb = `${(b.lng - 1).toFixed(3)},${(b.lat + 1).toFixed(3)},${(b.lng + 1).toFixed(3)},${(b.lat - 1).toFixed(3)}`;
+    const arr = await fetchJson('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=vi&viewbox=' + vb + '&q=' + encodeURIComponent(q), signal);
+    return arr.map(x => {
+      const parts = x.display_name.split(', ');
+      return { title: parts[0], sub: parts.slice(1, 4).join(', '), label: shortName(x.display_name), lat: +x.lat, lng: +x.lon };
+    });
+  }
+
+  async function provMeteo(q, b, signal) {
+    const j = await fetchJson('https://geocoding-api.open-meteo.com/v1/search?count=5&language=vi&format=json&name=' + encodeURIComponent(q), signal);
+    return (j.results || []).map(x => ({
+      title: x.name, sub: uniq([x.admin2, x.admin1, x.country]).join(', '),
+      label: uniq([x.name, x.admin1]).join(', '), lat: x.latitude, lng: x.longitude
+    }));
+  }
+
+  /* ----- Cấu hình nguồn gợi ý (Google / Goong / Mapbox cần API key) ----- */
+  const cfg = { prov: 'osm', key: '' };
+  const PROV_LABEL = { osm: 'OpenStreetMap (miễn phí)', google: 'Google Places', goong: 'Goong', mapbox: 'Mapbox' };
+  const CFG_NOTES = {
+    osm: 'Dùng dịch vụ miễn phí của OpenStreetMap, không cần key. Dữ liệu địa điểm kinh doanh có thể thiếu.',
+    google: 'Cần API key Google Cloud đã bật “Places API (New)”. Hãy giới hạn key theo tên miền website (HTTP referrer) và đặt hạn mức chi tiêu. Key chỉ lưu trên thiết bị này.',
+    goong: 'Dùng “API Key” (REST) của Goong.io, dữ liệu địa chỉ Việt Nam khá chi tiết. Nên giới hạn key theo tên miền. Key chỉ lưu trên thiết bị này.',
+    mapbox: 'Dùng access token công khai (bắt đầu bằng pk.) của Mapbox, nên giới hạn theo URL. Key chỉ lưu trên thiết bị này.'
+  };
+  try {
+    const c = JSON.parse(localStorage.getItem('searchCfg') || 'null');
+    if (c && PROV_LABEL[c.prov]) { cfg.prov = c.prov; cfg.key = typeof c.key === 'string' ? c.key : ''; }
+  } catch (e) {}
+
+  let gToken = null;
+  function newToken() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2); }
+  function sessionToken() { if (!gToken) gToken = newToken(); return gToken; }
+  function endSession() { gToken = null; }
+
+  async function provGoogle(q, b, signal) {
+    const j = await fetchJson('https://places.googleapis.com/v1/places:autocomplete', signal, 7000, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': cfg.key },
+      body: JSON.stringify({
+        input: q, languageCode: 'vi', sessionToken: sessionToken(),
+        locationBias: { circle: { center: { latitude: b.lat, longitude: b.lng }, radius: 50000 } }
+      })
+    });
+    const out = [];
+    (j.suggestions || []).forEach(sg => {
+      const pp = sg.placePrediction;
+      if (!pp) return;
+      const sf = pp.structuredFormat || {};
+      const title = (sf.mainText && sf.mainText.text) || (pp.text && pp.text.text) || '';
+      const sub = (sf.secondaryText && sf.secondaryText.text) || '';
+      if (!title) return;
+      out.push({
+        title, sub, label: uniq([title, sub.split(', ')[0]]).join(', '), lat: null, lng: null,
+        resolve: async () => {
+          const d = await fetchJson(`https://places.googleapis.com/v1/places/${encodeURIComponent(pp.placeId)}?languageCode=vi&sessionToken=${encodeURIComponent(sessionToken())}`,
+            new AbortController().signal, 7000, { headers: { 'X-Goog-Api-Key': cfg.key, 'X-Goog-FieldMask': 'location' } });
+          return { lat: d.location.latitude, lng: d.location.longitude };
+        }
+      });
+    });
+    return out;
+  }
+
+  async function provGoong(q, b, signal) {
+    const j = await fetchJson(`https://rsapi.goong.io/Place/AutoComplete?api_key=${encodeURIComponent(cfg.key)}&limit=6&location=${b.lat.toFixed(5)},${b.lng.toFixed(5)}&input=${encodeURIComponent(q)}`, signal);
+    if (j.status && !['OK', 'ZERO_RESULTS'].includes(j.status)) { const e = new Error('goong ' + j.status); e.status = 403; throw e; }
+    return (j.predictions || []).map(x => {
+      const sf = x.structured_formatting || {};
+      const title = sf.main_text || (x.description || '').split(', ')[0];
+      const sub = sf.secondary_text || (x.description || '').split(', ').slice(1).join(', ');
+      return {
+        title, sub, label: uniq([title, sub.split(', ')[0]]).join(', '), lat: null, lng: null,
+        resolve: async () => {
+          const d = await fetchJson(`https://rsapi.goong.io/Place/Detail?place_id=${encodeURIComponent(x.place_id)}&api_key=${encodeURIComponent(cfg.key)}`, new AbortController().signal, 7000);
+          const loc = d.result.geometry.location;
+          return { lat: loc.lat, lng: loc.lng };
+        }
+      };
+    });
+  }
+
+  async function provMapbox(q, b, signal) {
+    const j = await fetchJson(`https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(q)}.json?access_token=${encodeURIComponent(cfg.key)}&autocomplete=true&language=vi&limit=6&proximity=${b.lng.toFixed(5)},${b.lat.toFixed(5)}`, signal);
+    return (j.features || []).map(f => {
+      const title = f.text || (f.place_name || '').split(', ')[0];
+      const sub = (f.place_name || '').split(', ').slice(1).join(', ');
+      return { title, sub, label: uniq([title, sub.split(', ')[0]]).join(', '), lat: f.center[1], lng: f.center[0] };
+    });
+  }
+
+  const PAID = { google: provGoogle, goong: provGoong, mapbox: provMapbox };
+
+  function paidErrorText(e) {
+    if (e.status === 400 || e.status === 401 || e.status === 403) return `API key ${PROV_LABEL[cfg.prov]} bị từ chối hoặc chưa bật dịch vụ tìm địa điểm / chưa cho phép tên miền này. Mở ⚙ để kiểm tra lại key. Tạm dùng dịch vụ miễn phí.`;
+    if (e.status === 429) return `${PROV_LABEL[cfg.prov]} báo vượt hạn mức. Tạm dùng dịch vụ miễn phí.`;
+    return `Không gọi được ${PROV_LABEL[cfg.prov]}. Tạm dùng dịch vụ miễn phí.`;
+  }
+
+  // Có key → dùng nguồn trả phí trước; lỗi hoặc không có kết quả thì dự phòng bằng 3 nguồn miễn phí chạy song song
+  async function searchPlaces(q, signal, onPartial) {
+    const b = biasPoint();
+    const merged = [], seen = new Set(), errors = [];
+    const add = list => {
+      list.forEach(p => {
+        const key = p.title.toLowerCase() + '|' + (p.lat == null ? p.sub : p.lat.toFixed(3) + '|' + p.lng.toFixed(3));
+        if (seen.has(key)) return;
+        seen.add(key); merged.push(p);
+      });
+      if (merged.length) onPartial(merged.slice(0, 8));
+    };
+
+    if (cfg.prov !== 'osm' && cfg.key && PAID[cfg.prov]) {
+      try {
+        add(await PAID[cfg.prov](q, b, signal));
+        if (merged.length) return merged.slice(0, 8);
+      } catch (e) {
+        if (signal.aborted) throw e;
+        errors.push(e); console.warn('Nguồn trả phí lỗi:', e);
+        setSum(paidErrorText(e), true);
+      }
+    }
+
+    const jobs = [provPhoton, provNominatim, provMeteo].map(fn =>
+      fn(q, b, signal).then(add).catch(e => { if (signal.aborted) throw e; errors.push(e); console.warn('Tìm địa điểm lỗi:', fn.name, e); })
+    );
+    await Promise.all(jobs);
+    if (!merged.length && errors.length >= jobs.length) { const err = new Error('all failed'); err.errors = errors; throw err; }
+    return merged.slice(0, 8);
+  }
+
+  function searchErrorMessage(errs) {
+    if (window.self !== window.top) return 'Khung xem trước có thể đang chặn truy cập mạng nên không tìm được địa điểm. Hãy tải file về và mở trong trình duyệt (Chrome/Safari), hoặc chọn bằng nút 📍 trên bản đồ.';
+    if (errs.some(e => e.status === 429 || e.status === 403)) return 'Dịch vụ tìm địa điểm đang quá tải hoặc từ chối yêu cầu. Hãy thử lại sau vài giây, hoặc chọn bằng nút 📍 trên bản đồ.';
+    if (errs.every(e => e.kind === 'network')) return 'Không kết nối được dịch vụ tìm địa điểm. Kiểm tra internet, tắt VPN hoặc trình chặn quảng cáo rồi thử lại, hoặc chọn bằng nút 📍 trên bản đồ.';
+    if (errs.every(e => e.kind === 'timeout')) return 'Dịch vụ tìm địa điểm phản hồi quá chậm. Hãy thử lại hoặc chọn bằng nút 📍 trên bản đồ.';
+    return 'Không tìm được địa điểm lúc này. Hãy thử lại hoặc chọn bằng nút 📍 trên bản đồ.';
+  }
+
+  async function reverseLabel(which, lat, lng) {
+    try {
+      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=vi&lat=${lat}&lon=${lng}`);
+      if (!r.ok) return;
+      const j = await r.json();
+      if (!j.display_name) return;
+      const label = shortName(j.display_name);
+      const pt = which === 'a' ? startPt : endPt;
+      if (pt && pt.lat === lat && pt.lng === lng) {
+        pt.label = label;
+        $(which === 'a' ? 'inA' : 'inB').value = label;
+      }
+    } catch (e) { /* giữ nhãn mặc định */ }
+  }
+
+  // Địa điểm đã chọn gần đây
+  function getRecent() {
+    try {
+      const r = JSON.parse(localStorage.getItem('recentPlaces') || '[]');
+      return Array.isArray(r) ? r.filter(x => x && typeof x.lat === 'number' && typeof x.lng === 'number' && x.label) : [];
+    } catch (e) { return []; }
+  }
+  function addRecent(p) {
+    try {
+      const r = getRecent().filter(x => !(Math.abs(x.lat - p.lat) < 1e-5 && Math.abs(x.lng - p.lng) < 1e-5));
+      r.unshift({ title: p.title, sub: p.sub, label: p.label, lat: p.lat, lng: p.lng });
+      localStorage.setItem('recentPlaces', JSON.stringify(r.slice(0, 6)));
+    } catch (e) {}
+  }
+
+  function attachSearch(which) {
+    const input = $(which === 'a' ? 'inA' : 'inB');
+    const list = $(which === 'a' ? 'sugA' : 'sugB');
+    let timer = null, ctl = null, items = [], active = -1, seq = 0, curQ = '';
+
+    async function pick(p) {
+      if (p.lat == null && p.resolve) {
+        try {
+          setSum('Đang lấy toạ độ địa điểm…');
+          const c = await p.resolve();
+          p.lat = c.lat; p.lng = c.lng;
+        } catch (e) {
+          console.warn(e);
+          setSum('Không lấy được toạ độ của địa điểm này. Kiểm tra API key hoặc chọn địa điểm khác.', true);
+          return;
+        }
+      }
+      endSession();
+      addRecent(p);
+      setPoint(which, p.lat, p.lng, p.label, false);
+      input.blur();
+    }
+
+    function draw(arr, note, recent) {
+      list.innerHTML = '';
+      items = arr; active = -1;
+      if (note) {
+        const li = document.createElement('li');
+        li.className = 'empty'; li.textContent = note;
+        list.appendChild(li);
+      }
+      arr.forEach(p => {
+        const li = document.createElement('li');
+        li.tabIndex = 0;
+        const ico = document.createElement('span');
+        ico.className = 'ico'; ico.textContent = recent ? '🕘' : '🔍';
+        const txt = document.createElement('div');
+        txt.className = 'txt';
+        const q = curQ.toLowerCase(), idx = recent || !q ? -1 : p.title.toLowerCase().indexOf(q);
+        const head = document.createElement('span');
+        if (idx >= 0) {
+          head.appendChild(document.createTextNode(p.title.slice(0, idx)));
+          const bold = document.createElement('b');
+          bold.textContent = p.title.slice(idx, idx + q.length);
+          head.appendChild(bold);
+          head.appendChild(document.createTextNode(p.title.slice(idx + q.length)));
+        } else head.textContent = p.title;
+        txt.appendChild(head);
+        if (p.sub) {
+          const small = document.createElement('small');
+          small.textContent = p.sub;
+          txt.appendChild(small);
+        }
+        li.appendChild(ico);
+        li.appendChild(txt);
+        li.addEventListener('mousedown', e => e.preventDefault());
+        li.addEventListener('click', () => pick(p));
+        li.addEventListener('keydown', e => { if (e.key === 'Enter') pick(p); });
+        list.appendChild(li);
+      });
+      list.hidden = !(note || arr.length);
+    }
+
+    function highlight(i) {
+      const lis = [...list.querySelectorAll('li:not(.empty)')];
+      lis.forEach(l => l.classList.remove('hl'));
+      if (lis[i]) { lis[i].classList.add('hl'); lis[i].scrollIntoView({ block: 'nearest' }); }
+    }
+
+    function showRecent() {
+      curQ = '';
+      const r = getRecent();
+      if (r.length) draw(r, null, true); else list.hidden = true;
+    }
+
+    async function run() {
+      const q = input.value.trim();
+      if (q.length < 2) { if (ctl) ctl.abort(); showRecent(); return; }
+      if (ctl) ctl.abort();
+      ctl = new AbortController();
+      const mine = ++seq;
+      curQ = q;
+      draw([], 'Đang tìm…');
+      try {
+        const res = await searchPlaces(q, ctl.signal, part => { if (mine === seq) draw(part, null); });
+        if (mine !== seq) return;
+        if (!res.length) draw([], 'Không tìm thấy. Thử gõ thêm tên đường, quận hoặc thành phố.');
+      } catch (e) {
+        if (e.name === 'AbortError') return;
+        if (mine === seq) draw([], searchErrorMessage(e.errors || [e]));
+      }
+    }
+
+    input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 300); });
+    input.addEventListener('focus', () => {
+      if (which === 'a' && startPt.me) input.select();
+      if (!input.value.trim() || (which === 'a' && startPt.me)) showRecent();
+      else if (items.length) list.hidden = false;
+    });
+    input.addEventListener('keydown', async e => {
+      const n = items.length;
+      if (e.key === 'ArrowDown' && n) { e.preventDefault(); active = Math.min(active + 1, n - 1); highlight(active); }
+      else if (e.key === 'ArrowUp' && n) { e.preventDefault(); active = Math.max(active - 1, 0); highlight(active); }
+      else if (e.key === 'Escape') list.hidden = true;
+      else if (e.key === 'Enter') {
+        e.preventDefault();
+        clearTimeout(timer);
+        if (active >= 0 && items[active]) return pick(items[active]);
+        if (items[0] && input.value.trim().length >= 2 && !list.querySelector('.empty')) return pick(items[0]);
+        await run();
+        if (items[0]) pick(items[0]);
+      }
+    });
+    input.addEventListener('blur', () => setTimeout(() => { list.hidden = true; }, 200));
+  }
+  attachSearch('a');
+  attachSearch('b');
+
+  /* ---------- Chọn trên bản đồ ---------- */
+  function setPick(target) {
+    pickTarget = pickTarget === target ? null : target;
+    $('pickA').classList.toggle('active', pickTarget === 'a');
+    $('pickB').classList.toggle('active', pickTarget === 'b');
+    $('map').classList.toggle('picking', !!pickTarget);
+    if (pickTarget) {
+      card.classList.add('collapsed'); $('toggleCard').textContent = '▾';
+      setSum(pickTarget === 'a' ? 'Chạm vào bản đồ để chọn điểm bắt đầu.' : 'Chạm vào bản đồ để chọn điểm đến.');
+    }
+  }
+  $('pickA').addEventListener('click', () => setPick('a'));
+  $('pickB').addEventListener('click', () => setPick('b'));
+  map.on('click', e => {
+    if (!pickTarget) return;
+    const which = pickTarget;
+    setPick(which); // tắt chế độ chọn
+    setPoint(which, e.latlng.lat, e.latlng.lng, 'Điểm đã chọn trên bản đồ', false);
+    reverseLabel(which, e.latlng.lat, e.latlng.lng);
+  });
+
+  $('meA').addEventListener('click', async () => {
+    setSum('Đang lấy vị trí của bạn…');
+    try {
+      const p = await getMyPos();
+      setPoint('a', p.lat, p.lng, 'Vị trí của tôi', true);
+    } catch (e) { setSum(e.message, true); }
+  });
+
+  $('swapBtn').addEventListener('click', () => {
+    if (!endPt || startPt.lat == null) { setSum('Cần có cả điểm bắt đầu và điểm đến để đổi chiều.', true); return; }
+    const a = startPt, b = endPt;
+    startPt = { me: false, lat: b.lat, lng: b.lng, label: b.label };
+    endPt = { me: false, lat: a.lat, lng: a.lng, label: a.label };
+    putMarker('a', startPt.lat, startPt.lng); putMarker('b', endPt.lat, endPt.lng);
+    $('inA').value = startPt.label; $('inB').value = endPt.label;
+    findRoute();
+  });
+
+  document.querySelectorAll('.mode').forEach(btn => btn.addEventListener('click', () => {
+    mode = btn.dataset.mode;
+    updateLimitUI();
+    document.querySelectorAll('.mode').forEach(b => {
+      const on = b === btn;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', on);
+    });
+    if (endPt && (startPt.lat != null || startPt.me)) findRoute();
+  }));
+
+  $('toggleCard').addEventListener('click', () => {
+    const c = card.classList.toggle('collapsed');
+    $('toggleCard').textContent = c ? '▾' : '▴';
+  });
+
+  $('clearRoute').addEventListener('click', clearRoute);
+
+  function clearRoute() {
+    routeToken++;
+    if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+    ['a', 'b'].forEach(k => { if (mk[k]) { map.removeLayer(mk[k]); mk[k] = null; } });
+    route = null; endPt = null; arrived = false;
+    startPt = { me: true, lat: null, lng: null, label: 'Vị trí của tôi' };
+    $('inA').value = 'Vị trí của tôi'; $('inB').value = '';
+    $('clearRoute').hidden = true;
+    card.classList.remove('collapsed'); $('toggleCard').textContent = '▴';
+    setSum('Nhập điểm đến hoặc chọn trên bản đồ để tìm đường.');
+  }
+
+  /* ---------- Gọi dịch vụ chỉ đường (OSRM) ---------- */
+  async function fetchWithTimeout(url, ms) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), ms);
+    try { return await fetch(url, { signal: ctl.signal }); } finally { clearTimeout(t); }
+  }
+
+  async function requestRoute(a, b) {
+    const pair = `${a.lng},${a.lat};${b.lng},${b.lat}`;
+    // Xe máy: lấy thêm các đường thay thế để chọn đường có quãng đường ngắn nhất
+    const q = `?overview=full&geometries=geojson&alternatives=${mode === 'moto' ? 3 : 'false'}&steps=false`;
+    const urls = [`https://routing.openstreetmap.de/${MODES[mode].path}/route/v1/driving/${pair}${q}`];
+    if (mode === 'car' || mode === 'moto') urls.push(`https://router.project-osrm.org/route/v1/driving/${pair}${q}`);
+    let noRoute = false;
+    for (const url of urls) {
+      try {
+        const r = await fetchWithTimeout(url, 12000);
+        if (!r.ok) continue;
+        const j = await r.json();
+        if (j.code === 'Ok' && j.routes && j.routes[0]) {
+          if (mode === 'moto') return j.routes.reduce((best, r) => (r.distance < best.distance ? r : best));
+          return j.routes[0];
+        }
+        if (j.code === 'NoRoute') noRoute = true;
+      } catch (e) { /* thử máy chủ tiếp theo */ }
+    }
+    throw new Error(noRoute
+      ? `Không tìm thấy đường đi bằng ${MODES[mode].label.toLowerCase()} giữa hai điểm này.`
+      : 'Không kết nối được dịch vụ chỉ đường. Kiểm tra mạng rồi thử lại.');
+  }
+
+  async function findRoute() {
+    if (!endPt) { setSum('Chọn điểm đến để tìm đường.'); return; }
+    const token = ++routeToken;
+    setSum('Đang tìm đường…');
+
+    if (startPt.me) {
+      try {
+        const p = await getMyPos();
+        if (token !== routeToken) return;
+        startPt.lat = p.lat; startPt.lng = p.lng;
+        putMarker('a', p.lat, p.lng);
+      } catch (e) {
+        if (token === routeToken) setSum(e.message, true);
+        rerouting = false;
+        return;
+      }
+    }
+    if (startPt.lat == null) { setSum('Chọn điểm bắt đầu.'); return; }
+
+    try {
+      const r = await requestRoute(startPt, endPt);
+      if (token !== routeToken) return;
+      const coords = r.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+      const cum = [0];
+      for (let i = 1; i < coords.length; i++) {
+        cum.push(cum[i - 1] + haversine({ lat: coords[i - 1][0], lng: coords[i - 1][1] }, { lat: coords[i][0], lng: coords[i][1] }));
+      }
+      route = { coords, cum, dist: r.distance, dur: r.duration };
+      arrived = false;
+
+      if (routeLine) map.removeLayer(routeLine);
+      routeLine = L.polyline(coords, { pane: 'routePane', color: getComputedStyle(document.documentElement).getPropertyValue('--route').trim() || '#3b82f6', weight: 8, opacity: .7, lineJoin: 'round' }).addTo(map);
+
+      card.classList.add('collapsed'); $('toggleCard').textContent = '▾';
+      showRouteSummary();
+      if (!rerouting) {
+        follow = false; el.follow.classList.remove('on');
+        const topPad = card.offsetHeight + 24, botPad = document.querySelector('.panel').offsetHeight + 24;
+        map.fitBounds(routeLine.getBounds(), { paddingTopLeft: [24, topPad], paddingBottomRight: [24, botPad], maxZoom: 17 });
+      }
+    } catch (e) {
+      if (token !== routeToken) return;
+      if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+      route = null;
+      setSum(e.message, true);
+      card.classList.remove('collapsed'); $('toggleCard').textContent = '▴';
+    } finally {
+      if (token === routeToken) rerouting = false;
+    }
+  }
+
+  function showRouteSummary() {
+    if (!route) return;
+    setSum(`${MODES[mode].label}${mode === 'moto' ? ' (ưu tiên đường ngắn nhất)' : ''}: ${fmtDist(route.dist)} · ${fmtDur(route.dur)} (đến khoảng ${clockAfter(route.dur)})`);
+  }
+
+  /* ---------- Tiến độ trên lộ trình khi đang di chuyển ---------- */
+  function projectOnRoute(lat, lng) {
+    const kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 110540;
+    const c = route.coords;
+    let best = { off: Infinity, along: 0 };
+    for (let i = 0; i < c.length - 1; i++) {
+      const ax = (c[i][1] - lng) * kx, ay = (c[i][0] - lat) * ky;
+      const bx = (c[i + 1][1] - lng) * kx, by = (c[i + 1][0] - lat) * ky;
+      const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+      let t = len2 ? -(ax * dx + ay * dy) / len2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      const px = ax + t * dx, py = ay + t * dy;
+      const off = Math.hypot(px, py);
+      if (off < best.off) best = { off, along: route.cum[i] + t * (route.cum[i + 1] - route.cum[i]) };
+    }
+    return best;
+  }
+
+  function updateRouteProgress(lat, lng) {
+    if (!route || !endPt) return;
+    const toEnd = haversine({ lat, lng }, endPt);
+    if (toEnd < 30) {
+      if (!arrived) { arrived = true; setSum('Bạn đã đến nơi 🎉'); }
+      return;
+    }
+    arrived = false;
+    const pr = projectOnRoute(lat, lng);
+
+    if (pr.off > 60) {
+      if (startPt.me && !rerouting && Date.now() - lastReroute > 20000) {
+        rerouting = true; lastReroute = Date.now();
+        lastPos = { lat, lng, t: Date.now() };
+        setSum('Bạn đang lệch lộ trình, đang tính lại đường…');
+        findRoute();
+      } else if (!startPt.me) {
+        setSum(`Bạn đang cách lộ trình khoảng ${fmtDist(pr.off)}.`);
+      }
+      return;
+    }
+    const remain = Math.max(0, route.dist - pr.along);
+    const remainDur = route.dur * (remain / route.dist);
+    setSum(`Còn ${fmtDist(remain)} · khoảng ${fmtDur(remainDur)} (đến lúc ${clockAfter(remainDur)})`);
+  }
+
+  /* ================= Cài đặt nguồn tìm kiếm ================= */
+  (function () {
+    const box = $('cfgBox'), prov = $('cfgProv'), key = $('cfgKey'), note = $('cfgNote');
+    function sync() {
+      key.disabled = prov.value === 'osm';
+      note.textContent = CFG_NOTES[prov.value];
+    }
+    prov.value = cfg.prov; key.value = cfg.key; sync();
+    prov.addEventListener('change', sync);
+    $('cfgBtn').addEventListener('click', () => { box.hidden = !box.hidden; });
+    $('cfgSave').addEventListener('click', () => {
+      cfg.prov = prov.value;
+      cfg.key = prov.value === 'osm' ? '' : key.value.trim();
+      if (cfg.prov !== 'osm' && !cfg.key) { cfg.prov = 'osm'; prov.value = 'osm'; sync(); setSum('Chưa nhập API key nên vẫn dùng dịch vụ miễn phí.', true); return; }
+      try { localStorage.setItem('searchCfg', JSON.stringify(cfg)); } catch (e) {}
+      endSession();
+      box.hidden = true;
+      setSum('Đã lưu: gợi ý địa điểm dùng ' + PROV_LABEL[cfg.prov] + '.');
+    });
+  })();
+
+  /* ================= Giới hạn tốc độ xe mô tô ================= */
+  // Thông tư 38/2024/TT-BGTVT (hiệu lực từ 01/01/2025), tốc độ khai thác tối đa (km/h):
+  //  - Mô tô (trên 50cc): khu đông dân cư 60 (đường đôi) / 50 (đường hai chiều);
+  //                       ngoài khu đông dân cư 70 (đường đôi) / 60 (đường hai chiều); cao tốc tối đa 120
+  //  - Xe gắn máy (đến 50cc): 40
+  const LIMITS = { in: { two: 50, dual: 60 }, out: { two: 60, dual: 70 }, hw: 120 };
+  const selVeh = $('selVeh'), selArea = $('selArea'), selRoad = $('selRoad'), chkSound = $('chkSound');
+  const limitRow = $('limitRow'), limitBadge = $('limitBadge'), limitNote = $('limitNote');
+  const panel = $('panel'), warn = $('warn'), speedLimit = $('speedLimit');
+  let limitKmh = 50, lastBeep = 0, audioCtx = null;
+
+  try {
+    const sv = JSON.parse(localStorage.getItem('limitCfg') || 'null');
+    if (sv && ['moto', 'gm'].includes(sv.veh) && ['in', 'out', 'hw'].includes(sv.area) && ['two', 'dual'].includes(sv.road)) {
+      selVeh.value = sv.veh; selArea.value = sv.area; selRoad.value = sv.road; chkSound.checked = sv.sound !== false;
+    }
+  } catch (e) { /* bỏ qua nếu không có localStorage */ }
+
+  function computeLimit() {
+    if (selVeh.value === 'gm') return 40;
+    if (selArea.value === 'hw') return LIMITS.hw;
+    return LIMITS[selArea.value][selRoad.value];
+  }
+
+  function updateLimitUI() {
+    limitKmh = computeLimit();
+    const isMoto = mode === 'moto';
+    limitRow.hidden = !isMoto;
+    limitBadge.hidden = !isMoto;
+    selRoad.disabled = selVeh.value === 'gm' || selArea.value === 'hw';
+    limitNote.textContent = `Giới hạn hiện tại: ${limitKmh} km/h (Thông tư 38/2024/TT-BGTVT). Trang không tự nhận biết loại đường, bạn hãy chọn theo biển báo thực tế.`;
+    try {
+      localStorage.setItem('limitCfg', JSON.stringify({ veh: selVeh.value, area: selArea.value, road: selRoad.value, sound: chkSound.checked }));
+    } catch (e) {}
+    render();
+  }
+  [selVeh, selArea, selRoad, chkSound].forEach(x => x.addEventListener('change', updateLimitUI));
+  limitBadge.addEventListener('click', () => { card.classList.remove('collapsed'); $('toggleCard').textContent = '▴'; });
+
+  function unlockAudio() {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) {}
+  }
+
+  function beep() {
+    try {
+      unlockAudio();
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'square'; o.frequency.value = 880; g.gain.value = 0.15;
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + 0.25);
+    } catch (e) {}
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  }
+
+  function checkLimit() {
+    const v = limitKmh / 3.6 * UNITS[unit].k;
+    limitBadge.textContent = unit === 'ms' ? v.toFixed(1) : Math.round(v);
+    speedLimit.hidden = mode !== 'moto';
+    speedLimit.textContent = '/' + limitBadge.textContent;
+    const kmh = currentSpeed * 3.6;
+    const isOver = mode === 'moto' && tracking && Math.round(kmh) > limitKmh;
+    panel.classList.toggle('over', isOver);
+    warn.hidden = !isOver;
+    if (isOver) {
+      const diff = (kmh - limitKmh) / 3.6 * UNITS[unit].k;
+      warn.textContent = `Vượt tốc độ cho phép ${limitKmh} km/h (+${unit === 'ms' ? diff.toFixed(1) : Math.round(diff)} ${UNITS[unit].label}). Hãy giảm tốc độ!`;
+      if (chkSound.checked && Date.now() - lastBeep > 4000) { lastBeep = Date.now(); beep(); }
+    }
+  }
+
+  /* ================= Tiện ích ================= */
   function haversine(a, b) {
     const R = 6371000, rad = Math.PI / 180;
     const dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
@@ -209,9 +1097,8 @@
   }
 
   function speedColor(ms) {
-    const kmh = ms * 3.6;
-    const t = Math.min(kmh / 60, 1);            // 0–60 km/h
-    const hue = 190 - t * 182;                  // xanh lơ → đỏ
+    const t = Math.min((ms * 3.6) / MODES[mode].maxKmh, 1);
+    const hue = 190 - t * 182;
     return `hsl(${hue.toFixed(0)} 78% 46%)`;
   }
 
@@ -222,13 +1109,11 @@
     return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
   }
 
-  function elapsed() {
-    return elapsedBefore + (tracking && startTime ? Date.now() - startTime : 0);
-  }
+  function elapsed() { return elapsedBefore + (tracking && startTime ? Date.now() - startTime : 0); }
 
-  function setStatus(text, mode) {
+  function setStatus(text, m) {
     el.status.textContent = text;
-    el.dot.className = 'dot' + (mode ? ' ' + mode : '');
+    el.dot.className = 'dot' + (m ? ' ' + m : '');
   }
 
   function render() {
@@ -237,52 +1122,39 @@
     el.speed.textContent = unit === 'ms' ? spd.toFixed(1) : Math.round(spd);
     el.unitBtn.textContent = u.label;
 
-    if (unit === 'mph') {
-      el.dist.textContent = (totalDist / 1609.344).toFixed(2); el.distUnit.textContent = 'dặm';
-    } else if (totalDist < 1000 && unit === 'ms') {
-      el.dist.textContent = totalDist.toFixed(0); el.distUnit.textContent = 'm';
-    } else {
-      el.dist.textContent = (totalDist / 1000).toFixed(2); el.distUnit.textContent = 'km';
-    }
+    if (unit === 'mph') { el.dist.textContent = (totalDist / 1609.344).toFixed(2); el.distUnit.textContent = 'dặm'; }
+    else if (totalDist < 1000 && unit === 'ms') { el.dist.textContent = totalDist.toFixed(0); el.distUnit.textContent = 'm'; }
+    else { el.dist.textContent = (totalDist / 1000).toFixed(2); el.distUnit.textContent = 'km'; }
 
-    const el_ms = elapsed();
-    el.time.textContent = fmtTime(el_ms);
-    const avg = el_ms > 0 ? (totalDist / (el_ms / 1000)) * u.k : 0;
+    const ems = elapsed();
+    el.time.textContent = fmtTime(ems);
+    const avg = ems > 0 ? (totalDist / (ems / 1000)) * u.k : 0;
     el.avg.textContent = avg.toFixed(1);
     el.avgLabel.textContent = 'TB ' + u.label;
     el.max.textContent = (maxSpeed * u.k).toFixed(1);
     el.maxLabel.textContent = 'tối đa ' + u.label;
+    checkLimit();
   }
 
-  // ---------- Điểm GPS ----------
-  function makeMarkerIcon() {
-    return L.divIcon({
-      className: 'me-icon',
-      html: '<i></i>',
-      iconSize: [22, 22], iconAnchor: [11, 11]
-    });
-  }
-
+  /* ================= Điểm GPS ================= */
   function onPosition(pos) {
     const c = pos.coords;
-    const p = {
-      lat: c.latitude, lng: c.longitude,
-      t: pos.timestamp, acc: c.accuracy,
-      speed: null
-    };
+    const p = { lat: c.latitude, lng: c.longitude, t: pos.timestamp, acc: c.accuracy, speed: null };
     const latlng = [p.lat, p.lng];
+    lastPos = { lat: p.lat, lng: p.lng, t: Date.now() };
 
-    // Marker + vòng sai số
     if (!marker) {
-      marker = L.marker(latlng, { icon: makeMarkerIcon(), keyboard: false }).addTo(map);
+      marker = L.marker(latlng, { icon: L.divIcon({ className: 'me-icon', html: '<i></i>', iconSize: [22, 22], iconAnchor: [11, 11] }), keyboard: false, zIndexOffset: 1000 }).addTo(map);
       accCircle = L.circle(latlng, { radius: c.accuracy, color: '#0f8f6b', weight: 1, fillOpacity: .1 }).addTo(map);
-      map.setView(latlng, 17);
+      if (follow) map.setView(latlng, 17);
     } else {
       marker.setLatLng(latlng);
       accCircle.setLatLng(latlng).setRadius(c.accuracy);
     }
 
-    // Bỏ qua điểm quá kém để không làm nhiễu vết đi và quãng đường
+    // Có điểm đến nhưng chưa có lộ trình (đang chờ vị trí) → tìm đường ngay
+    if (endPt && !route && startPt.me && !rerouting && c.accuracy <= 500) findRoute();
+
     if (c.accuracy > 50) {
       setStatus(`Tín hiệu yếu (sai số ~${Math.round(c.accuracy)} m). Đang chờ GPS tốt hơn…`, 'live');
       if (follow) map.panTo(latlng, { animate: true });
@@ -290,43 +1162,34 @@
     }
 
     const prev = points[points.length - 1];
-    let instSpeed = 0;
+    let inst = 0;
 
     if (prev) {
       const d = haversine(prev, p);
       const dt = (p.t - prev.t) / 1000;
-      // Nhiễu GPS khi đứng yên: nếu di chuyển nhỏ hơn sai số thì coi như đứng
       const noise = Math.max(2, Math.min(c.accuracy, prev.acc) * 0.5);
       const moved = d > noise;
 
-      if (c.speed != null && !isNaN(c.speed)) {
-        instSpeed = moved || c.speed > 0.8 ? c.speed : 0;   // tốc độ do thiết bị đo (chính xác nhất)
-      } else if (dt > 0) {
-        instSpeed = moved ? d / dt : 0;                     // tự tính từ khoảng cách / thời gian
-      }
+      if (c.speed != null && !isNaN(c.speed)) inst = moved || c.speed > 0.8 ? c.speed : 0;
+      else if (dt > 0) inst = moved ? d / dt : 0;
 
       if (moved) {
         totalDist += d;
-        p.speed = instSpeed;
-        const seg = L.polyline([[prev.lat, prev.lng], latlng], {
-          color: speedColor(instSpeed), weight: 6, opacity: .92, lineCap: 'round'
-        });
-        segments.addLayer(seg);
+        p.speed = inst;
+        segments.addLayer(L.polyline([[prev.lat, prev.lng], latlng], { color: speedColor(inst), weight: 6, opacity: .95, lineCap: 'round' }));
         points.push(p);
       }
     } else {
       p.speed = c.speed != null && !isNaN(c.speed) ? c.speed : 0;
-      instSpeed = p.speed;
+      inst = p.speed;
       points.push(p);
     }
 
-    // Làm mượt tốc độ để số không nhảy loạn
-    currentSpeed = prev ? currentSpeed * 0.4 + instSpeed * 0.6 : instSpeed;
+    currentSpeed = prev ? currentSpeed * 0.4 + inst * 0.6 : inst;
     if (currentSpeed < 0.3) currentSpeed = 0;
-    if (instSpeed > maxSpeed && instSpeed < 120) maxSpeed = instSpeed; // loại giá trị bất thường (>432 km/h)
+    if (inst > maxSpeed && inst < 120) maxSpeed = inst;
 
-    // Hướng di chuyển
-    if (c.heading != null && !isNaN(c.heading) && instSpeed > 0.8) {
+    if (c.heading != null && !isNaN(c.heading) && inst > 0.8) {
       const node = marker.getElement();
       if (node && !node.querySelector('u')) node.insertAdjacentHTML('beforeend', '<u></u>');
       const arrow = node && node.querySelector('u');
@@ -338,6 +1201,7 @@
     el.gpx.disabled = points.length < 2;
     el.reset.disabled = false;
     setStatus(`Đang theo dõi · độ chính xác ~${Math.round(c.accuracy)} m`, 'live');
+    updateRouteProgress(p.lat, p.lng);
     render();
   }
 
@@ -351,51 +1215,33 @@
     if (err.code === 1) stop();
   }
 
-  // ---------- Điều khiển ----------
+  /* ================= Điều khiển ================= */
   async function requestWakeLock() {
-    try {
-      if ('wakeLock' in navigator) {
-        wakeLock = await navigator.wakeLock.request('screen');
-      }
-    } catch (e) { /* không bắt buộc */ }
+    try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
   }
 
   function start() {
-    if (!('geolocation' in navigator)) {
-      setStatus('Trình duyệt này không hỗ trợ định vị.', 'err');
-      return;
-    }
-    if (!window.isSecureContext && location.protocol !== 'file:') {
-      setStatus('Định vị chỉ hoạt động trên HTTPS hoặc localhost.', 'err');
-      return;
-    }
-    if (window.self !== window.top) {
-      setStatus('Trang đang chạy trong khung nhúng nên bị chặn định vị. Hãy tải file về và mở trong tab riêng của trình duyệt.', 'err');
-      return;
-    }
+    const problem = geoProblem();
+    if (problem) { setStatus(problem, 'err'); return; }
+
+    unlockAudio();
     tracking = true;
     startTime = Date.now();
+    follow = true; el.follow.classList.add('on');
     el.start.textContent = 'Dừng theo dõi';
     el.start.classList.add('stop');
     setStatus('Đang chờ quyền truy cập vị trí… (hãy nhấn “Cho phép” trên trình duyệt)', 'live');
 
-    // Lấy nhanh vị trí đầu tiên bằng Wi-Fi/mạng (không cần GPS) để bản đồ nhảy tới ngay
     navigator.geolocation.getCurrentPosition(
       pos => { if (!points.length) onPosition(pos); },
       err => { if (err.code === 1) onError(err); },
       { enableHighAccuracy: false, maximumAge: 60000, timeout: 10000 }
     );
-
-    // Sau đó theo dõi liên tục (ưu tiên GPS)
-    watchId = navigator.geolocation.watchPosition(onPosition, onError, {
-      enableHighAccuracy: true, maximumAge: 0, timeout: 30000
-    });
+    watchId = navigator.geolocation.watchPosition(onPosition, onError, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
 
     if (navigator.permissions && navigator.permissions.query) {
       navigator.permissions.query({ name: 'geolocation' }).then(r => {
-        if (r.state === 'denied') {
-          setStatus('Quyền vị trí đang bị chặn cho trang này. Nhấn biểu tượng ổ khóa cạnh thanh địa chỉ → cho phép Vị trí → tải lại trang.', 'err');
-        }
+        if (r.state === 'denied') setStatus('Quyền vị trí đang bị chặn cho trang này. Hãy cho phép Vị trí trong cài đặt của trang rồi tải lại.', 'err');
       }).catch(() => {});
     }
     tickTimer = setInterval(render, 1000);
@@ -405,8 +1251,7 @@
   function stop() {
     if (!tracking) return;
     elapsedBefore = elapsed();
-    tracking = false;
-    startTime = null;
+    tracking = false; startTime = null;
     if (watchId != null) navigator.geolocation.clearWatch(watchId);
     watchId = null;
     clearInterval(tickTimer);
@@ -424,16 +1269,14 @@
     segments.clearLayers();
     el.start.textContent = 'Bắt đầu theo dõi';
     el.gpx.disabled = true; el.reset.disabled = true;
-    setStatus('Đã xóa dữ liệu. Nhấn “Bắt đầu theo dõi” để chạy lại.', '');
+    setStatus('Đã xóa vết đi. Nhấn “Bắt đầu theo dõi” để chạy lại.', '');
     render();
   }
 
   function exportGPX() {
     if (points.length < 2) return;
-    const esc = n => n.toFixed(7);
-    const trkpts = points.map(p =>
-      `      <trkpt lat="${esc(p.lat)}" lon="${esc(p.lng)}"><time>${new Date(p.t).toISOString()}</time></trkpt>`
-    ).join('\n');
+    const f = n => n.toFixed(7);
+    const trkpts = points.map(p => `      <trkpt lat="${f(p.lat)}" lon="${f(p.lng)}"><time>${new Date(p.t).toISOString()}</time></trkpt>`).join('\n');
     const gpx = `<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="Theo doi vi tri" xmlns="http://www.topografix.com/GPX/1/1">
   <trk>
@@ -443,9 +1286,8 @@ ${trkpts}
     </trkseg>
   </trk>
 </gpx>`;
-    const blob = new Blob([gpx], { type: 'application/gpx+xml' });
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
+    a.href = URL.createObjectURL(new Blob([gpx], { type: 'application/gpx+xml' }));
     a.download = 'hoat-dong-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.gpx';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -454,24 +1296,16 @@ ${trkpts}
   el.start.addEventListener('click', () => tracking ? stop() : start());
   el.reset.addEventListener('click', resetAll);
   el.gpx.addEventListener('click', exportGPX);
-  el.unitBtn.addEventListener('click', () => {
-    unit = unit === 'kmh' ? 'mph' : unit === 'mph' ? 'ms' : 'kmh';
-    render();
-  });
+  el.unitBtn.addEventListener('click', () => { unit = unit === 'kmh' ? 'mph' : unit === 'mph' ? 'ms' : 'kmh'; render(); });
   el.follow.addEventListener('click', () => {
     follow = !follow;
     el.follow.classList.toggle('on', follow);
     if (follow && marker) map.panTo(marker.getLatLng());
   });
-  // Người dùng tự kéo bản đồ thì tắt chế độ bám theo
   map.on('dragstart', () => { follow = false; el.follow.classList.remove('on'); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && tracking) requestWakeLock(); });
 
-  // Lấy lại wake lock khi quay lại tab
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && tracking) requestWakeLock();
-  });
-
-  render();
+  updateLimitUI();
 })();
 </script>
 </body>
