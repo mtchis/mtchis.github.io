@@ -369,14 +369,35 @@
       setStatus('Định vị chỉ hoạt động trên HTTPS hoặc localhost.', 'err');
       return;
     }
+    if (window.self !== window.top) {
+      setStatus('Trang đang chạy trong khung nhúng nên bị chặn định vị. Hãy tải file về và mở trong tab riêng của trình duyệt.', 'err');
+      return;
+    }
     tracking = true;
     startTime = Date.now();
     el.start.textContent = 'Dừng theo dõi';
     el.start.classList.add('stop');
-    setStatus('Đang chờ quyền truy cập vị trí…', 'live');
+    setStatus('Đang chờ quyền truy cập vị trí… (hãy nhấn “Cho phép” trên trình duyệt)', 'live');
+
+    // Lấy nhanh vị trí đầu tiên bằng Wi-Fi/mạng (không cần GPS) để bản đồ nhảy tới ngay
+    navigator.geolocation.getCurrentPosition(
+      pos => { if (!points.length) onPosition(pos); },
+      err => { if (err.code === 1) onError(err); },
+      { enableHighAccuracy: false, maximumAge: 60000, timeout: 10000 }
+    );
+
+    // Sau đó theo dõi liên tục (ưu tiên GPS)
     watchId = navigator.geolocation.watchPosition(onPosition, onError, {
-      enableHighAccuracy: true, maximumAge: 0, timeout: 20000
+      enableHighAccuracy: true, maximumAge: 0, timeout: 30000
     });
+
+    if (navigator.permissions && navigator.permissions.query) {
+      navigator.permissions.query({ name: 'geolocation' }).then(r => {
+        if (r.state === 'denied') {
+          setStatus('Quyền vị trí đang bị chặn cho trang này. Nhấn biểu tượng ổ khóa cạnh thanh địa chỉ → cho phép Vị trí → tải lại trang.', 'err');
+        }
+      }).catch(() => {});
+    }
     tickTimer = setInterval(render, 1000);
     requestWakeLock();
   }
