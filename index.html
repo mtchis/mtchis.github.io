@@ -1,0 +1,1374 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Private Gallery</title>
+<style>
+  :root { --bg:#0f1115; --card:#1a1d24; --text:#e6e8ec; --muted:#8b919c; --accent:#4f8cff; --err:#ff6b6b; --danger:#d9534f; }
+  @media (prefers-color-scheme: light) {
+    :root { --bg:#f5f6f8; --card:#fff; --text:#1c1f24; --muted:#6b7280; --accent:#2563eb; --err:#d33; --danger:#c9302c; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  [hidden] { display:none !important; }
+  input, select, button { font:inherit; }
+  input, select { padding:8px 10px; border-radius:8px; border:1px solid rgba(128,128,128,.4); background:var(--card); color:var(--text); font-size:14px; }
+  .btn { padding:8px 14px; border-radius:8px; border:0; background:var(--accent); color:#fff; cursor:pointer; }
+  .btn.ghost { background:transparent; color:var(--text); border:1px solid rgba(128,128,128,.4); }
+  .btn.danger { background:var(--danger); }
+  .btn.sm { padding:6px 10px; font-size:13px; }
+  .btn:disabled { opacity:.5; cursor:default; }
+
+  /* đăng nhập */
+  #login { max-width:440px; margin:8vh auto; padding:24px; background:var(--card); border-radius:14px; }
+  #login h2 { margin-top:0; }
+  #login label { display:block; font-size:13px; color:var(--muted); margin:14px 0 4px; }
+  #login input[type=text], #login input[type=password], #login input:not([type]) { width:100%; }
+  #login .hint { font-size:12px; color:var(--muted); line-height:1.5; margin-top:14px; }
+  #login a { color:var(--accent); }
+  #err { color:var(--err); font-size:13px; margin-top:12px; white-space:pre-line; }
+
+  /* thư viện */
+  header { position:sticky; top:0; z-index:5; background:var(--bg); padding:12px 20px; border-bottom:1px solid rgba(128,128,128,.25); }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .row + .row { margin-top:10px; }
+  h1 { font-size:18px; margin:0; flex:1 1 220px; }
+  h1 small { display:block; font-weight:400; color:var(--muted); font-size:12px; margin-top:2px; }
+  .sep { width:1px; align-self:stretch; background:rgba(128,128,128,.3); }
+  #bar { background:var(--card); padding:8px 10px; border-radius:8px; }
+  main { padding:20px; }
+  #status { color:var(--muted); text-align:center; padding:40px 0; white-space:pre-line; }
+  #grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:14px; }
+  .item { position:relative; background:var(--card); border-radius:10px; overflow:hidden; cursor:pointer; transition:transform .15s; }
+  .item:hover { transform:translateY(-3px); outline:2px solid var(--accent); }
+  .item.sel { outline:3px solid var(--accent); }
+  .thumb { width:100%; aspect-ratio:1/1; object-fit:cover; display:flex; align-items:center; justify-content:center; background:#0002; color:var(--muted); font-size:13px; text-align:center; }
+  img.thumb, video.thumb { display:block; }
+  .name { padding:8px 10px; font-size:12px; color:var(--muted); word-break:break-all; }
+  .badge { display:inline-block; font-size:10px; background:var(--accent); color:#fff; border-radius:4px; padding:1px 5px; margin-right:4px; }
+  .play { position:absolute; right:8px; bottom:8px; background:#000a; color:#fff; border-radius:50%; width:28px; height:28px; display:flex; align-items:center; justify-content:center; font-size:12px; }
+  .thumb { position:relative; }
+  .chk { position:absolute; top:8px; left:8px; width:24px; height:24px; border-radius:50%; background:#0009; color:transparent;
+         display:none; align-items:center; justify-content:center; font-size:15px; border:2px solid #fff; }
+  .selmode .chk { display:flex; }
+  .item.sel .chk { background:var(--accent); color:#fff; }
+
+  /* thư mục con nằm trong thư mục đang chọn */
+  #dirs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+  #dirs:empty { display:none; }
+  .dir { display:flex; align-items:stretch; background:var(--card); border-radius:10px; overflow:hidden; border:1px solid rgba(128,128,128,.25); }
+  .dir:hover { outline:2px solid var(--accent); }
+  .dir.up { border-style:dashed; }
+  .dir button { font:inherit; color:var(--text); background:none; border:0; cursor:pointer; padding:10px 12px; }
+  .dir .open { display:flex; gap:6px; align-items:center; word-break:break-all; text-align:left; }
+  .dir .open small { color:var(--muted); font-size:12px; }
+  .dir .del { border-left:1px solid rgba(128,128,128,.25); color:var(--danger); }
+
+  #failbox { position:fixed; inset:0; z-index:40; background:rgba(0,0,0,.7); display:flex; align-items:center; justify-content:center; padding:12px; }
+  .fpanel { background:var(--card); color:var(--text); border-radius:14px; width:min(640px,100%); max-height:92vh; display:flex; flex-direction:column; padding:16px; }
+  .fpanel h3 { margin:0 0 6px; }
+  .fhint { margin:0 0 10px; font-size:12px; color:var(--muted); line-height:1.5; }
+  #failList { overflow-y:auto; flex:1 1 auto; -webkit-overflow-scrolling:touch; }
+  .frow { display:flex; gap:10px; padding:10px 0; border-top:1px solid rgba(128,128,128,.25); }
+  .fprev { flex:0 0 96px; height:96px; background:#0003; border-radius:8px; overflow:hidden; display:flex; align-items:center; justify-content:center; font-size:11px; color:var(--muted); text-align:center; }
+  .fprev img, .fprev video { width:100%; height:100%; object-fit:cover; }
+  .finfo { min-width:0; font-size:12px; color:var(--muted); display:flex; flex-direction:column; gap:3px; }
+  .finfo b { color:var(--text); font-size:13px; word-break:break-all; }
+  .ferr { color:var(--err); word-break:break-word; }
+  .fbtn { display:flex; gap:6px; margin-top:4px; }
+  .ffoot { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+  #kind, #sort { min-width:0; }
+
+  #busy { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#000d; color:#fff; padding:10px 18px; border-radius:20px; z-index:30; font-size:14px; max-width:90vw; }
+
+  #lightbox { position:fixed; inset:0; background:rgba(0,0,0,.92); display:none; z-index:10; flex-direction:column; align-items:center; justify-content:center; }
+  #lightbox.open { display:flex; }
+  #media img, #media video { max-width:94vw; max-height:84vh; border-radius:6px; }
+  #media video { background:#000; }
+  #caption { color:#ddd; margin-top:12px; font-size:13px; text-align:center; padding:0 16px; }
+  #caption a { color:#9bbcff; margin-left:10px; }
+  .nav { position:absolute; top:50%; transform:translateY(-50%); background:rgba(255,255,255,.12); color:#fff; border:0; font-size:28px;
+         width:48px; height:64px; cursor:pointer; border-radius:8px; }
+  .nav:hover { background:rgba(255,255,255,.25); }
+  #prev { left:12px; } #next { right:12px; }
+  #close { position:absolute; top:12px; right:16px; background:none; border:0; color:#fff; font-size:34px; cursor:pointer; }
+
+  /* ===== Điện thoại (iPhone 14 Pro Max = 430px): 6 ảnh / hàng ===== */
+  @media (max-width: 640px) {
+    input, select { font-size:16px; }               /* iOS không tự phóng to khi bấm vào ô nhập */
+    #login { margin:4vh 12px; padding:18px; }
+    header { padding:8px 8px; padding-top:max(8px, env(safe-area-inset-top)); }
+    .row { gap:6px; }
+    .row + .row { margin-top:6px; }
+    h1 { font-size:15px; flex:1 1 100%; }
+    h1 small { font-size:11px; }
+    #search { flex:1 1 40%; min-width:0; padding:6px 8px; }
+    #folder { flex:1 1 40%; min-width:0; max-width:100%; padding:6px 8px; }
+    #kind, #sort { flex:1 1 30%; padding:6px 8px; }
+    .fprev { flex-basis:80px; height:80px; }
+    .btn { padding:6px 10px; font-size:13px; }
+    .btn.sm { padding:6px 8px; font-size:12px; }
+    #tools { flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; padding-bottom:2px; }
+    #tools::-webkit-scrollbar { display:none; }
+    #tools .btn, #folderTools { flex:0 0 auto; white-space:nowrap; }
+    #folderTools { flex-wrap:nowrap; }
+    #bar { padding:6px 8px; }
+    main { padding:3px; padding-left:max(3px, env(safe-area-inset-left)); padding-right:max(3px, env(safe-area-inset-right)); }
+    #grid { grid-template-columns:repeat(6, minmax(0, 1fr)); gap:3px; }
+    .item { border-radius:4px; }
+    .item:hover { transform:none; outline:none; }
+    #dirs { gap:4px; margin:3px 0 6px; }
+    .dir { border-radius:8px; }
+    .dir button { padding:9px 10px; font-size:13px; }
+    #media video { max-width:100vw; max-height:70vh; width:100vw; }
+    .name { display:none; }                          /* tên file quá nhỏ để đọc; xem tên khi bấm vào ảnh */
+    .thumb { font-size:9px; line-height:1.2; }
+    .play { width:16px; height:16px; right:3px; bottom:3px; font-size:8px; }
+    .chk { top:3px; left:3px; width:16px; height:16px; font-size:10px; border-width:1px; }
+    #status { padding:30px 10px; }
+    #media img, #media video { max-width:100vw; max-height:78vh; border-radius:0; }
+    #caption { font-size:12px; padding:0 12px max(12px, env(safe-area-inset-bottom)); }
+    .nav { width:36px; height:52px; font-size:22px; }
+    #prev { left:4px; } #next { right:4px; }
+    #close { top:max(8px, env(safe-area-inset-top)); right:10px; }
+    #busy { bottom:max(16px, env(safe-area-inset-bottom)); font-size:13px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ========== MÀN HÌNH ĐĂNG NHẬP ========== -->
+<section id="login">
+  <h2>🔒 Đăng nhập GitHub</h2>
+  <form id="loginForm" autocomplete="off">
+    <label for="repoIn">Repository (owner/tên)</label>
+    <input id="repoIn" value="mtchis/iphone" placeholder="mtchis/ten-repo-private" required>
+
+    <label for="branchIn">Branch (để trống = mặc định)</label>
+    <input id="branchIn" placeholder="main">
+
+    <label for="tokenIn">GitHub Personal Access Token</label>
+    <input id="tokenIn" type="password" placeholder="github_pat_..." required>
+
+    <label style="display:flex;gap:8px;align-items:center;margin-top:14px">
+      <input type="checkbox" id="remember" style="width:auto"> Ghi nhớ token trên máy này (localStorage)
+    </label>
+
+    <div style="margin-top:16px"><button class="btn" type="submit">Đăng nhập</button></div>
+    <div id="err"></div>
+  </form>
+  <div class="hint">
+    Tạo token tại <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → Fine-grained tokens</a>:
+    chọn <b>Only select repositories</b> → repo cần dùng.<br>
+    Quyền <b>Contents</b>: <b>Read-only</b> nếu chỉ xem, <b>Read and write</b> nếu muốn thêm/xoá/sửa file.<br>
+    Token chỉ được lưu trong trình duyệt và chỉ gửi tới <code>api.github.com</code>. Không dán token vào file hay commit lên repo.
+  </div>
+</section>
+
+<!-- ========== THƯ VIỆN ẢNH ========== -->
+<div id="app" hidden>
+  <header>
+    <div class="row">
+      <h1>Private Gallery <small id="repoInfo"></small></h1>
+      <input id="search" type="search" placeholder="Tìm theo tên...">
+      <select id="folder"></select>
+      <select id="kind" title="Lọc theo loại">
+        <option value="all">Tất cả loại</option>
+        <option value="img">🖼 Hình ảnh</option>
+        <option value="vid">🎬 Video</option>
+      </select>
+      <select id="sort" title="Sắp xếp">
+        <option value="commit-new">Commit mới nhất</option>
+        <option value="commit-old">Commit cũ nhất</option>
+        <option value="taken-new">Ngày chụp/tạo mới nhất</option>
+        <option value="taken-old">Ngày chụp/tạo cũ nhất</option>
+        <option value="name">Tên A → Z</option>
+        <option value="size">Dung lượng lớn → nhỏ</option>
+      </select>
+      <button class="btn ghost" id="logout">Đăng xuất</button>
+    </div>
+    <div class="row" id="tools">
+      <button class="btn sm" id="btnUpload">⬆ Tải file lên</button>
+      <button class="btn sm" id="btnUploadDir">📂 Tải thư mục lên</button>
+      <button class="btn sm" id="btnNewDir">＋ Thư mục mới</button>
+      <button class="btn sm ghost" id="btnSelect">☑ Chọn nhiều</button>
+      <button class="btn sm ghost" id="btnDownAll" title="Tải về tất cả ảnh/video đang hiển thị">⬇ Tải về</button>
+      <button class="btn sm ghost" id="btnScan" title="Đọc ngày chụp (EXIF) / ngày tạo video của các file chưa có, lưu vào .gallery-meta.json để sắp xếp theo ngày chụp">🕒 Quét ngày chụp</button>
+      <span class="sep" id="folderSep" hidden></span>
+      <span class="row" id="folderTools" hidden style="gap:8px;margin:0">
+        <button class="btn sm ghost" id="btnRenDir">✎ Đổi tên thư mục</button>
+        <button class="btn sm danger" id="btnDelDir">🗑 Xoá thư mục</button>
+      </span>
+    </div>
+    <div class="row" id="bar" hidden>
+      <b id="selCount">Đã chọn 0</b>
+      <button class="btn sm ghost" id="btnSelAll">Chọn tất cả</button>
+      <button class="btn sm ghost" id="btnSelNone">Bỏ chọn</button>
+      <button class="btn sm" id="btnDown">⬇ Tải về</button>
+      <button class="btn sm" id="btnMove">✎ Đổi tên / Di chuyển</button>
+      <button class="btn sm danger" id="btnDel">🗑 Xoá</button>
+    </div>
+  </header>
+  <main>
+    <div id="status">Đang tải...</div>
+    <div id="dirs"></div>
+    <div id="grid"></div>
+  </main>
+</div>
+
+<input type="file" id="fileIn" multiple hidden>
+<input type="file" id="dirIn" webkitdirectory multiple hidden>
+<div id="busy" hidden></div>
+
+<!-- bảng file tải lên bị lỗi -->
+<div id="failbox" hidden>
+  <div class="fpanel">
+    <h3 id="failTitle"></h3>
+    <p class="fhint">Xem lại từng file rồi chọn <b>Thử lại</b> hoặc <b>Loại bỏ</b> (loại bỏ = không đăng file đó lần này, các file còn lại vẫn được đăng; sau đó bạn chọn lại file để đăng lại).</p>
+    <div id="failList"></div>
+    <div class="ffoot">
+      <button class="btn sm" id="failRetryAll">↻ Thử lại tất cả</button>
+      <button class="btn sm danger" id="failDropAll">✕ Loại bỏ hết file lỗi &amp; tiếp tục</button>
+      <button class="btn sm ghost" id="failCancel">Huỷ tải lên</button>
+    </div>
+  </div>
+</div>
+
+<div id="lightbox">
+  <button id="close" aria-label="Đóng">&times;</button>
+  <button class="nav" id="prev" aria-label="Trước">&#8249;</button>
+  <button class="nav" id="next" aria-label="Sau">&#8250;</button>
+  <div id="media"></div>
+  <div id="caption"></div>
+</div>
+
+<script>
+const IMG_EXT = ["jpg","jpeg","png","gif","webp","svg","bmp","avif","ico"];
+const VID_EXT = ["mp4","webm","mov"];   // đổi thành [] nếu chỉ muốn hiện ảnh
+const API = "https://api.github.com";
+const MAX_FILE = 100 * 1024 * 1024;     // giới hạn 100 MB/file của GitHub API
+const VIDEO_THUMB_MAX = 10 * 1024 * 1024; // chỉ tải video <= 10MB để lấy khung hình xem trước
+
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ext = p => (p.split(".").pop() || "").toLowerCase();
+const encPath = p => p.split("/").map(encodeURIComponent).join("/");
+const baseName = p => p.split("/").pop();
+const dirOf = p => p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "";
+const fmtSize = n => n == null ? "" : n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+
+let session = null;                 // { token, repoFull, owner, repo, branch, user }
+let items = [], visible = [], current = -1;
+let allBlobs = [], allDirs = [], blobMap = new Map(), dirCount = new Map();
+let selected = new Set(), selectMode = false, busy = false;
+
+/* ---------- gọi API ---------- */
+async function gh(path, { accept = "application/vnd.github+json", method = "GET", json } = {}) {
+  const headers = { "Accept": accept, "Authorization": "Bearer " + session.token, "X-GitHub-Api-Version": "2022-11-28" };
+  if (json) headers["Content-Type"] = "application/json";
+  const r = await fetch(API + path, { method, headers, body: json ? JSON.stringify(json) : undefined });
+  if (!r.ok) {
+    let msg = "";
+    try { msg = (await r.clone().json()).message || ""; } catch {}
+    const write = method !== "GET";
+    const hint = r.status === 401 ? "Token sai hoặc đã hết hạn."
+      : (r.status === 403 || r.status === 404) && write ? "Token chưa có quyền ghi. Cần Contents: Read and write cho repo này (sửa quyền token rồi đăng nhập lại)."
+      : r.status === 403 ? "Token thiếu quyền (cần Contents) hoặc vượt giới hạn API."
+      : r.status === 404 ? "Không tìm thấy repo/branch/file, hoặc token chưa được cấp quyền cho repo này."
+      : r.status === 409 ? "Xung đột hoặc repo trống." : "";
+    const e = new Error(`${hint}\n[HTTP ${r.status}] ${msg}\nBước lỗi: ${method} ${path.split("?")[0]}`);
+    console.error(e.message);
+    throw e;
+  }
+  return r;
+}
+const repoBase = () => `/repos/${session.owner}/${session.repo}`;
+
+/* ---------- đăng nhập / đăng xuất ---------- */
+function saveSession(remember) {
+  const store = remember ? localStorage : sessionStorage;
+  localStorage.removeItem("gh_gallery"); sessionStorage.removeItem("gh_gallery");
+  store.setItem("gh_gallery", JSON.stringify(session));
+}
+function loadSaved() {
+  try { return JSON.parse(sessionStorage.getItem("gh_gallery") || localStorage.getItem("gh_gallery")); }
+  catch { return null; }
+}
+
+async function start() {
+  const me = await (await gh("/user")).json();
+  session.user = me.login;
+  const [owner, repo] = session.repoFull.split("/");
+  session.owner = owner; session.repo = repo;
+  const info = await (await gh(`/repos/${owner}/${repo}`)).json();
+  session.branch = session.branch || info.default_branch || "";
+  $("repoInfo").textContent = `${owner}/${repo} • ${session.branch || "mặc định"} • đăng nhập: ${me.login}` + (info.private ? " 🔒" : "");
+  await loadTree(session.branch || "HEAD", "*");
+  $("login").hidden = true; $("app").hidden = false;
+}
+
+$("loginForm").onsubmit = async e => {
+  e.preventDefault();
+  $("err").textContent = "";
+  const repoFull = $("repoIn").value.trim().replace(/^https:\/\/github\.com\//, "").replace(/\.git$/, "").replace(/\/$/, "");
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repoFull)) { $("err").textContent = "Repository phải có dạng owner/tên."; return; }
+  session = { token: $("tokenIn").value.trim(), repoFull, branch: $("branchIn").value.trim() };
+  persist = $("remember").checked;
+  try {
+    await start();
+    saveSession($("remember").checked);
+    $("tokenIn").value = "";
+  } catch (ex) {
+    session = null;
+    console.error(ex);
+    $("err").textContent = ex.message + (ex.message.includes("HTTP") ? "" : "\n(Lỗi: " + ex.name + " — xem Console F12)");
+  }
+};
+
+$("logout").onclick = () => {
+  localStorage.removeItem("gh_gallery"); sessionStorage.removeItem("gh_gallery");
+  clearCaches();
+  dateJob++; pathTime.clear(); dirTime = new Map(); commitFiles.clear();
+  session = null; items = []; visible = []; allBlobs = []; allDirs = []; selected.clear();
+  setSelectMode(false);
+  $("grid").innerHTML = ""; closeBox();
+  $("app").hidden = true; $("login").hidden = false;
+};
+
+/* ---------- đọc cây thư mục ---------- */
+async function loadTree(ref, preferFolder) {
+  const tree = await (await gh(`${repoBase()}/git/trees/${encodeURIComponent(ref)}?recursive=1`)).json();
+  allBlobs = tree.tree.filter(n => n.type === "blob");
+  allDirs = tree.tree.filter(n => n.type === "tree").map(n => n.path).sort();
+  blobMap = new Map(allBlobs.map(b => [b.path, b]));
+  dirCount = new Map();                                   // thư mục -> số file (tính cả thư mục con, không tính .gitkeep)
+  allBlobs.forEach(b => {
+    if (baseName(b.path) === ".gitkeep") return;
+    for (let d = dirOf(b.path); d; d = dirOf(d)) dirCount.set(d, (dirCount.get(d) || 0) + 1);
+  });
+  const exts = IMG_EXT.concat(VID_EXT);
+  items = allBlobs.filter(n => exts.includes(ext(n.path)))
+    .map(n => ({ path: n.path, sha: n.sha, dir: dirOf(n.path), video: VID_EXT.includes(ext(n.path)), size: n.size, time: pathTime.get(n.path) || 0, taken: takenMap.get(n.sha) || 0 }));
+  if (tree.truncated) console.warn("Repo quá lớn, danh sách bị cắt bớt.");
+
+  const sel = $("folder"), prev = preferFolder ?? sel.value ?? "*";
+  sel.innerHTML = "";
+  const add = (v, t) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); };
+  add("*", "Tất cả thư mục"); add("", "(thư mục gốc)");
+  allDirs.forEach(d => add(d, d));
+  sel.value = [...sel.options].some(o => o.value === prev) ? prev : "*";
+  render();
+  loadDates();                                              // chạy nền, xong thì xếp lại mới nhất lên đầu
+}
+
+/* ---------- thời điểm commit mới nhất của từng file / thư mục (để xếp mới nhất lên đầu) ---------- */
+const pathTime = new Map();                // path -> ms của commit gần nhất chạm vào file
+let dirTime = new Map();                   // thư mục -> ms mới nhất của file bên trong
+const commitFiles = new Map();             // sha commit -> [{path, removed}] (cache, commit không đổi)
+let dateJob = 0, pendingRender = false;
+const MAX_COMMITS = 100;
+
+async function commitFileList(sha) {
+  if (commitFiles.has(sha)) return commitFiles.get(sha);
+  const out = [];
+  for (let page = 1; page <= 10; page++) {             // API chia trang 300 file / trang
+    const c = await (await gh(`${repoBase()}/commits/${sha}?per_page=300&page=${page}`)).json();
+    (c.files || []).forEach(f => out.push({ path: f.filename, removed: f.status === "removed" }));
+    if (!c.files || c.files.length < 300) break;
+  }
+  commitFiles.set(sha, out);
+  return out;
+}
+async function loadDates() {
+  const job = ++dateJob;
+  try {
+    const need = new Set(allBlobs.map(b => b.path));
+    const found = new Map();
+    const br = session.branch ? `&sha=${encodeURIComponent(session.branch)}` : "";
+    let seen = 0;
+    for (let page = 1; need.size && seen < MAX_COMMITS; page++) {
+      const list = await (await gh(`${repoBase()}/commits?per_page=25&page=${page}${br}`)).json();
+      if (!list.length) break;
+      const details = new Array(list.length); let k = 0;
+      await Promise.all(Array.from({ length: Math.min(5, list.length) }, async () => {
+        while (k < list.length) { const i = k++; details[i] = await commitFileList(list[i].sha); }
+      }));
+      if (job !== dateJob) return;
+      list.forEach((c, i) => {                        // từ mới tới cũ: lần đầu gặp file = commit mới nhất chạm file đó
+        const t = Date.parse(c.commit.committer.date);
+        details[i].forEach(f => { if (!f.removed && need.has(f.path) && !found.has(f.path)) { found.set(f.path, t); need.delete(f.path); } });
+      });
+      seen += list.length;
+    }
+    if (job !== dateJob) return;
+    found.forEach((t, p) => pathTime.set(p, t));
+    const dt = new Map();
+    allBlobs.forEach(b => { const t = pathTime.get(b.path) || 0; for (let d = dirOf(b.path); d; d = dirOf(d)) if (t > (dt.get(d) || 0)) dt.set(d, t); });
+    dirTime = dt;
+    items.forEach(i => { i.time = pathTime.get(i.path) || 0; });
+    await loadMeta(); applyTaken();
+    if ($("lightbox").classList.contains("open")) { pendingRender = true; if (visible[current]) setCapDate(visible[current]); }   // đang xem ảnh: đừng đổi thứ tự dưới chân
+    else render();
+  } catch (ex) { console.warn("Không lấy được ngày commit:", ex.message); }
+}
+
+/* ---------- cache + hàng đợi tải ---------- */
+const THUMB_W = 400;                       // cạnh dài tối đa của hình thu nhỏ
+const MAX_PARALLEL = 6;                    // số file tải đồng thời
+let persist = false;                       // lưu thumbnail vào IndexedDB (chỉ khi chọn "Ghi nhớ")
+const thumbMem = new Map();                // key -> objectURL thumbnail
+const thumbFail = new Set();               // key thumbnail không tạo được (đỡ thử lại)
+const fullCache = new Map();               // path -> {u: objectURL, size} file gốc (cho lightbox, tối đa 8 file / 150 MB)
+const FULL_CACHE_BYTES = 150 * 1024 * 1024;
+const fullInflight = new Map();
+const progressFn = new Map();              // path -> hàm hiển thị % tải (video lớn trên điện thoại)
+
+/* IndexedDB: key = repo@sha-của-blob nên file đổi nội dung thì tự mất cache, đổi tên file thì vẫn dùng lại */
+let idbPromise = null;
+const idb = () => idbPromise || (idbPromise = new Promise((res, rej) => {
+  const r = indexedDB.open("gallery-thumbs", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("t");
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+}));
+async function idbGet(k) {
+  try { const db = await idb(); return await new Promise(res => { const q = db.transaction("t").objectStore("t").get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); }
+  catch { return null; }
+}
+async function idbPut(k, v) { try { (await idb()).transaction("t", "readwrite").objectStore("t").put(v, k); } catch {} }
+async function idbClear() { try { (await idb()).transaction("t", "readwrite").objectStore("t").clear(); } catch {} }
+
+function clearCaches() {
+  thumbMem.forEach(u => URL.revokeObjectURL(u)); thumbMem.clear(); thumbFail.clear();
+  fullCache.forEach(v => URL.revokeObjectURL(v.u)); fullCache.clear();
+  idbClear();
+}
+function dropCache(path) { const v = fullCache.get(path); if (v) { URL.revokeObjectURL(v.u); fullCache.delete(path); } }
+
+/* hàng đợi: tile cuộn ra khỏi màn hình mà chưa bắt đầu tải thì bị huỷ */
+const queue = []; let active = 0;
+function enqueue(fn, owner) {
+  return new Promise((res, rej) => {
+    const job = { fn, res, rej, started: false };
+    if (owner) owner._job = job;
+    queue.push(job); pump();
+  });
+}
+function pump() {
+  while (active < MAX_PARALLEL && queue.length) {
+    const j = queue.shift(); j.started = true; active++;
+    j.fn().then(j.res, j.rej).finally(() => { active--; pump(); });
+  }
+}
+function cancelJob(j) { const i = queue.indexOf(j); if (i >= 0) { queue.splice(i, 1); j.rej(new Error("cancelled")); } }
+
+/* ---------- tải file (có token) ---------- */
+// API trả về application/octet-stream -> iOS Safari không chịu phát video nếu blob không có đúng MIME
+const MIME = { jpg:"image/jpeg", jpeg:"image/jpeg", png:"image/png", gif:"image/gif", webp:"image/webp", svg:"image/svg+xml",
+               bmp:"image/bmp", avif:"image/avif", ico:"image/x-icon", mp4:"video/mp4", webm:"video/webm", mov:"video/quicktime" };
+
+/* Link tải tạm thời (kèm token riêng trong URL, hỗ trợ Range) -> tải nhiều đoạn song song, nhanh hơn 1 luồng.
+   Lưu ý: KHÔNG gửi token GitHub của bạn tới host này, và host trả Content-Type octet-stream nên không dùng làm <video src> trực tiếp được (iOS từ chối). */
+const RANGE_MIN = 8 * 1024 * 1024, RANGE_CHUNK = 4 * 1024 * 1024, RANGE_PAR = 4;
+async function downloadUrlOf(it) {
+  const ref = session.branch ? `?ref=${encodeURIComponent(session.branch)}` : "";
+  const j = await (await gh(`${repoBase()}/contents/${encPath(it.path)}${ref}`)).json();
+  if (!j.download_url) throw new Error("không có download_url");
+  return j.download_url;
+}
+async function fetchRange(url, start, end) {
+  for (let a = 0; ; a++) {
+    try {
+      const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` } });
+      if (r.status !== 206) throw new Error("server không hỗ trợ Range");
+      const buf = await r.arrayBuffer();
+      if (buf.byteLength !== end - start + 1) throw new Error("đoạn tải về bị thiếu");
+      return buf;
+    } catch (e) { if (a >= 2) throw e; await sleep(500 * (a + 1)); }
+  }
+}
+async function rangedBlob(it, onProgress) {
+  const url = await downloadUrlOf(it), total = it.size;
+  const n = Math.ceil(total / RANGE_CHUNK), parts = new Array(n);
+  let next = 0, got = 0, failed = null;
+  const worker = async () => {
+    while (!failed && next < n) {
+      const i = next++, s = i * RANGE_CHUNK, e = Math.min(total, s + RANGE_CHUNK) - 1;
+      try { parts[i] = await fetchRange(url, s, e); got += e - s + 1; onProgress(got, total); } catch (x) { failed = failed || x; }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(RANGE_PAR, n) }, worker));
+  if (failed) throw failed;
+  return new Blob(parts);
+}
+// chỉ lấy `bytes` byte đầu file để tạo hình xem trước cho video lớn (chỉ được nếu video có moov ở đầu file)
+async function partialBlob(it, bytes) {
+  const url = await downloadUrlOf(it);
+  return new Blob([await fetchRange(url, 0, Math.min(it.size, bytes) - 1)]);
+}
+
+async function rawBlob(it, onProgress) {
+  if (onProgress && it.size > RANGE_MIN) {
+    try {
+      let blob = await rangedBlob(it, onProgress);
+      const t = MIME[ext(it.path)];
+      return t ? new Blob([blob], { type: t }) : blob;
+    } catch (e) { console.warn("Tải nhiều đoạn thất bại, chuyển sang tải 1 luồng:", e.message); }
+  }
+  const ref = session.branch ? `?ref=${encodeURIComponent(session.branch)}` : "";
+  const r = await gh(`${repoBase()}/contents/${encPath(it.path)}${ref}`, { accept: "application/vnd.github.raw+json" });
+  let blob;
+  if (onProgress && r.body && r.body.getReader) {        // tải theo luồng để báo % (byte gốc, không biến đổi)
+    const total = it.size || +r.headers.get("content-length") || 0;
+    const rd = r.body.getReader(), chunks = []; let got = 0;
+    for (;;) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      chunks.push(value); got += value.length; onProgress(got, total);
+    }
+    blob = new Blob(chunks);
+  } else blob = await r.blob();
+  const type = MIME[ext(it.path)];
+  if (type && blob.type !== type) blob = new Blob([blob], { type });
+  return blob;
+}
+
+// file gốc cho lightbox: không qua hàng đợi, ưu tiên cao
+function trimFull() {
+  const pin = visible[current] && visible[current].path;   // không bao giờ thu hồi file đang xem
+  let bytes = 0; fullCache.forEach(v => bytes += v.size);
+  for (const [k, v] of fullCache) {
+    if (fullCache.size <= 8 && bytes <= FULL_CACHE_BYTES) break;
+    if (k === pin) continue;
+    URL.revokeObjectURL(v.u); fullCache.delete(k); bytes -= v.size;
+  }
+}
+function getFullUrl(it) {
+  const hit = fullCache.get(it.path);
+  if (hit) { fullCache.delete(it.path); fullCache.set(it.path, hit); return Promise.resolve(hit.u); }
+  if (fullInflight.has(it.path)) return fullInflight.get(it.path);
+  const p = rawBlob(it, (a, b) => { const f = progressFn.get(it.path); if (f) f(a, b); }).then(b => {
+    const u = URL.createObjectURL(b);
+    fullCache.set(it.path, { u, size: b.size });
+    trimFull();
+    return u;
+  }).finally(() => fullInflight.delete(it.path));
+  fullInflight.set(it.path, p);
+  return p;
+}
+
+/* ---------- tạo hình thu nhỏ ---------- */
+function canvasBlob(src, w, h) {
+  const c = document.createElement("canvas");
+  const s = Math.min(1, THUMB_W / Math.max(w, h));
+  c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(src, 0, 0, c.width, c.height);
+  return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error("toBlob")), "image/jpeg", 0.8));
+}
+async function makeThumb(blob) {
+  if (blob.size <= 120 * 1024) return blob;               // file nhỏ: dùng luôn
+  let bmp;
+  try { bmp = await createImageBitmap(blob, { resizeWidth: THUMB_W, resizeQuality: "medium" }); }
+  catch {
+    try { bmp = await createImageBitmap(blob); }
+    catch { if (blob.size <= 2 * 1024 * 1024) return blob; throw new Error("không giải mã được ảnh"); }
+  }
+  try { return await canvasBlob(bmp, bmp.width, bmp.height); } finally { bmp.close && bmp.close(); }
+}
+function videoPoster(blob) {
+  return new Promise((res, rej) => {
+    const v = document.createElement("video");
+    v.muted = true; v.preload = "auto"; v.playsInline = true; v.setAttribute("playsinline", "");
+    const u = URL.createObjectURL(blob);
+    const finish = f => { clearTimeout(t); URL.revokeObjectURL(u); f(); };
+    const t = setTimeout(() => finish(() => rej(new Error("timeout"))), 8000);
+    let seeking = false;
+    const seek = () => { if (seeking) return; seeking = true; v.currentTime = Math.min(0.1, (v.duration || 1) / 2); };
+    v.onloadedmetadata = seek; v.onloadeddata = seek;     // iOS đôi khi chỉ bắn 1 trong 2 sự kiện
+    v.onseeked = () => canvasBlob(v, v.videoWidth, v.videoHeight).then(b => finish(() => res(b)), e => finish(() => rej(e)));
+    v.onerror = () => finish(() => rej(new Error("trình duyệt không đọc được video")));
+    v.src = u;
+  });
+}
+
+const remember = (k, b) => { const u = URL.createObjectURL(b); thumbMem.set(k, u); return u; };
+const thumbKey = it => session.repoFull + "@" + it.sha;
+
+async function getThumbUrl(it, box) {
+  const key = thumbKey(it);
+  if (thumbMem.has(key)) return thumbMem.get(key);
+  if (thumbFail.has(key)) throw new Error("không tạo được hình xem trước");
+  if (persist) { const b = await idbGet(key); if (b) return remember(key, b); }
+  if (!box._vis) throw new Error("offscreen");
+  const big = it.video && !(it.size != null && it.size <= VIDEO_THUMB_MAX);   // video lớn: chỉ lấy vài MB đầu
+  const full = await enqueue(async () => {
+    if (!big) return rawBlob(it);
+    const b = await partialBlob(it, 3 * 1024 * 1024);
+    return new Blob([b], { type: MIME[ext(it.path)] || "video/mp4" });
+  }, box);
+  let tb;
+  try { tb = it.video ? await videoPoster(full) : await makeThumb(full); }
+  catch (e) { thumbFail.add(key); throw e; }
+  if (persist) idbPut(key, tb);
+  return remember(key, tb);
+}
+
+/* ---------- hiển thị lưới ---------- */
+async function loadTile(box) {
+  if (box._done || box._loading) return;
+  const it = visible[box.dataset.idx];
+  if (!it) return;
+  box._loading = true;
+  try {
+    const url = await getThumbUrl(it, box);
+    box._done = true; io.unobserve(box);
+    box.innerHTML = `<img class="thumb" src="${url}" alt="">` + (it.video ? '<span class="play">▶</span>' : "");
+  } catch (ex) {
+    box._loading = false;
+    if (ex.message === "cancelled" || ex.message === "offscreen") return;   // sẽ tải lại khi cuộn tới
+    box._done = true; io.unobserve(box);
+    if (it.video) return;                                                    // giữ chữ "▶ Video"
+    const line = (ex.message.split("\n").find(l => l.startsWith("[HTTP")) || ex.message).slice(0, 80);
+    box.textContent = "Lỗi tải: " + line;
+    box.title = ex.message;
+    box.style.padding = "8px"; box.style.fontSize = "11px";
+  }
+}
+
+const io = new IntersectionObserver(entries => entries.forEach(en => {
+  const box = en.target;
+  if (en.isIntersecting) { box._vis = true; loadTile(box); }
+  else { box._vis = false; const j = box._job; if (j && !j.started) cancelJob(j); }
+}), { rootMargin: "200px" });
+
+function render() {
+  const kw = $("search").value.trim().toLowerCase();
+  const fv = $("folder").value;
+  const kind = $("kind").value;
+  visible = items.filter(i => (!kw || i.path.toLowerCase().includes(kw)) && (fv === "*" || i.dir === fv)
+                           && (kind === "all" || (kind === "vid") === i.video))
+    .sort(itemCmp($("sort").value));
+  const nDirs = renderDirs(fv, kw);
+  $("status").hidden = visible.length > 0 || nDirs > 0;
+  if (!visible.length) $("status").textContent = kind !== "all" ? "Không có " + (kind === "vid" ? "video" : "hình ảnh") + " nào ở đây."
+    : fv !== "*" && !kw ? "Thư mục này chưa có ảnh/video." : "Không có ảnh nào.";
+  $("grid").querySelectorAll(".thumb").forEach(b => { if (b._job && !b._job.started) cancelJob(b._job); io.unobserve(b); });
+  $("grid").innerHTML = "";
+  visible.forEach((it, idx) => {
+    const d = document.createElement("div");
+    d.className = "item" + (selected.has(it.path) ? " sel" : "");
+    d.dataset.path = it.path;
+    d.innerHTML = `<div class="chk">✓</div>
+      <div class="thumb" data-idx="${idx}">${it.video ? "▶ Video" + (it.size ? "<br>" + fmtSize(it.size) : "") : "..."}</div>
+      <div class="name">${it.video ? '<span class="badge">VIDEO</span>' : ""}${esc(it.path)}</div>`;
+    d.onclick = () => selectMode ? toggleSel(it.path, d) : openBox(idx);
+    $("grid").appendChild(d);
+    io.observe(d.querySelector(".thumb"));
+  });
+  updateTools();
+}
+
+/* ---------- ngày giờ kiểu: "Lúc 20:26 Thứ 3, Ngày 22 tháng 12, 2026" ---------- */
+function fmtViDate(ms) {
+  const d = new Date(ms), p = n => String(n).padStart(2, "0");
+  const wd = d.getDay() === 0 ? "Chủ nhật" : "Thứ " + (d.getDay() + 1);
+  return `Lúc ${p(d.getHours())}:${p(d.getMinutes())} ${wd}, Ngày ${d.getDate()} tháng ${d.getMonth() + 1}, ${d.getFullYear()}`;
+}
+function setCapDate(it) {
+  const el = $("capDate");
+  if (!el) return;
+  el.innerHTML = "";
+  const line = (label, ms) => { const r = document.createElement("div"); r.textContent = `${label}: ${fmtViDate(ms)}`; el.appendChild(r); };
+  if (it.taken) line(it.video ? "Ngày quay" : "Ngày chụp", it.taken);
+  if (it.time) line(it.taken ? "Đăng lên (commit)" : "Ngày đăng lên (commit)", it.time);
+  if (!it.taken && !it.time) el.textContent = "Đang lấy ngày giờ...";
+}
+
+/* ---------- sắp xếp ---------- */
+const byPath = (a, b) => a.path.localeCompare(b.path, undefined, { numeric: true });
+// ngày: file không có ngày luôn xuống cuối, dù sắp xếp chiều nào
+const dateCmp = (key, dir) => (a, b) => {
+  const x = key(a), y = key(b);
+  if (!x && !y) return byPath(a, b);
+  if (!x) return 1; if (!y) return -1;
+  return dir * (x - y) || byPath(a, b);
+};
+function itemCmp(mode) {
+  switch (mode) {
+    case "commit-old": return dateCmp(i => i.time, 1);
+    case "taken-new":  return dateCmp(i => i.taken || i.time, -1);   // chưa có ngày chụp thì tạm dùng ngày commit
+    case "taken-old":  return dateCmp(i => i.taken || i.time, 1);
+    case "name":       return byPath;
+    case "size":       return (a, b) => (b.size || 0) - (a.size || 0) || byPath(a, b);
+    default:           return dateCmp(i => i.time, -1);
+  }
+}
+
+/* ---------- thư mục con của thư mục đang chọn ---------- */
+function setFolder(p) {
+  while (p && !allDirs.includes(p)) p = dirOf(p);        // thư mục không còn (git không có thư mục rỗng) -> lùi lên cha
+  $("folder").value = p;
+  render();
+  window.scrollTo(0, 0);
+}
+function renderDirs(fv, kw) {
+  const box = $("dirs");
+  box.innerHTML = "";
+  if (kw) return 0;
+  const mk = (cls, label, sub, open, del) => {
+    const d = document.createElement("div"); d.className = "dir " + cls;
+    const o = document.createElement("button"); o.className = "open"; o.type = "button";
+    o.append(label);
+    if (sub) { const s = document.createElement("small"); s.textContent = sub; o.appendChild(s); }
+    o.onclick = open; d.appendChild(o);
+    if (del) {
+      const x = document.createElement("button"); x.className = "del"; x.type = "button";
+      x.textContent = "🗑"; x.title = "Xoá cả thư mục này"; x.setAttribute("aria-label", "Xoá thư mục");
+      x.onclick = del; d.appendChild(x);
+    }
+    box.appendChild(d);
+  };
+  if (fv !== "*" && fv !== "") mk("up", "⬆ Thư mục cha", "", () => setFolder(dirOf(fv)));
+  const base = fv === "*" ? "" : fv;
+  const subs = allDirs.filter(d => dirOf(d) === base)
+    .sort((a, b) => {
+      const m = $("sort").value, asc = m === "commit-old" || m === "taken-old";
+      if (m === "name" || m === "size") return a.localeCompare(b, undefined, { numeric: true });
+      const x = dirTime.get(a) || 0, y = dirTime.get(b) || 0;
+      return (asc ? x - y : y - x) || a.localeCompare(b, undefined, { numeric: true });
+    });
+  subs.forEach(d => mk("", "📁 " + baseName(d), String(dirCount.get(d) || 0), () => setFolder(d), () => deleteDir(d)));
+  return subs.length;
+}
+
+function updateTools() {
+  const fv = $("folder").value;
+  const isDir = fv !== "*" && fv !== "";
+  $("folderTools").hidden = !isDir;
+  $("folderSep").hidden = !isDir;
+}
+
+/* ---------- chọn nhiều ---------- */
+function setSelectMode(on) {
+  selectMode = on;
+  document.body.classList.toggle("selmode", on);
+  $("bar").hidden = !on;
+  $("btnSelect").textContent = on ? "✕ Thoát chọn" : "☑ Chọn nhiều";
+  if (!on) { selected.clear(); document.querySelectorAll(".item.sel").forEach(e => e.classList.remove("sel")); }
+  updateBar();
+}
+function toggleSel(path, el) {
+  if (selected.has(path)) { selected.delete(path); el.classList.remove("sel"); }
+  else { selected.add(path); el.classList.add("sel"); }
+  updateBar();
+}
+function updateBar() { $("selCount").textContent = "Đã chọn " + selected.size; }
+$("btnSelect").onclick = () => setSelectMode(!selectMode);
+$("btnSelAll").onclick = () => { visible.forEach(i => selected.add(i.path)); document.querySelectorAll(".item").forEach(e => e.classList.add("sel")); updateBar(); };
+$("btnSelNone").onclick = () => { selected.clear(); document.querySelectorAll(".item.sel").forEach(e => e.classList.remove("sel")); updateBar(); };
+
+/* ---------- ghi vào repo bằng 1 commit (Git Data API) ---------- */
+const setBusy = msg => { $("busy").textContent = msg || ""; $("busy").hidden = !msg; busy = !!msg; };
+const action = fn => async () => {
+  if (busy) return;
+  try { await fn(); }
+  catch (ex) { if (ex && ex.cancelled) { console.info(ex.message); return; } console.error(ex); alert("Lỗi: " + ex.message); }
+  finally { setBusy(""); }
+};
+const toBase64 = f => new Promise((res, rej) => {
+  const fr = new FileReader();
+  fr.onload = () => res(fr.result.slice(fr.result.indexOf(",") + 1));
+  fr.onerror = () => rej(fr.error);
+  fr.readAsDataURL(f);
+});
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- tải lên nhanh: gửi song song, byte gốc 100% (không nén / không re-encode) ---------- */
+const UP_PARALLEL = 5;                       // số file gửi đồng thời
+const UP_INFLIGHT_BYTES = 160 * 1024 * 1024; // trần dung lượng đang xử lý cùng lúc (tránh tràn RAM điện thoại)
+const B64_CHUNK = 3 * 1024 * 1024 * 2;       // 6 MB (bội số của 3 => ghép base64 từng đoạn vẫn đúng tuyệt đối)
+
+// Đọc file theo từng đoạn -> base64 -> gom thành 1 Blob JSON (không giữ cả chuỗi base64 khổng lồ trong RAM)
+async function blobBody(file) {
+  const parts = ['{"encoding":"base64","content":"'];
+  for (let i = 0; i < file.size; i += B64_CHUNK) parts.push(await toBase64(file.slice(i, i + B64_CHUNK)));
+  parts.push('"}');
+  return new Blob(parts, { type: "application/json" });
+}
+
+// POST bằng XHR để có tiến độ byte thật; tự thử lại khi lỗi mạng / 5xx / rate limit
+function xhrPost(path, body, onProgress) {
+  return new Promise((res, rej) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", API + path);
+    x.setRequestHeader("Accept", "application/vnd.github+json");
+    x.setRequestHeader("Authorization", "Bearer " + session.token);
+    x.setRequestHeader("X-GitHub-Api-Version", "2022-11-28");
+    x.setRequestHeader("Content-Type", "application/json");
+    x.upload.onprogress = e => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    x.onload = () => {
+      if (x.status >= 200 && x.status < 300) { try { return res(JSON.parse(x.responseText)); } catch (e) { return rej(e); } }
+      let msg = ""; try { msg = JSON.parse(x.responseText).message || ""; } catch {}
+      const limited = x.status === 429 || (x.status === 403 && /rate limit|abuse/i.test(msg));
+      const ra = parseInt(x.getResponseHeader("retry-after"), 10);
+      const hint = x.status === 401 ? "Token sai hoặc đã hết hạn."
+        : (x.status === 403 || x.status === 404) && !limited ? "Token chưa có quyền ghi. Cần Contents: Read and write cho repo này."
+        : x.status === 422 ? "GitHub từ chối dữ liệu file." : "";
+      const e = new Error(`${hint}\n[HTTP ${x.status}] ${msg}\nBước lỗi: POST ${path}`);
+      e.retry = limited || x.status >= 500; e.limited = limited; e.status = x.status;
+      e.fatal = x.status === 401 || ((x.status === 403 || x.status === 404) && !limited);   // lỗi quyền/token: file nào cũng lỗi -> dừng hẳn, không liệt kê từng file
+      e.wait = limited ? Math.min(120000, (isNaN(ra) ? 30 : ra) * 1000) : 0;
+      rej(e);
+    };
+    x.onerror = x.ontimeout = () => { const e = new Error("Mất kết nối mạng khi tải lên."); e.retry = true; rej(e); };
+    x.send(body);
+  });
+}
+async function createBlob(file, onProgress, onLimited) {
+  const body = await blobBody(file);
+  for (let attempt = 0; ; attempt++) {
+    try { onProgress(0); return await xhrPost(`${repoBase()}/git/blobs`, body, onProgress); }
+    catch (e) {
+      if (!e.retry || attempt >= 5) throw e;
+      if (e.limited) onLimited();
+      await sleep(e.wait || Math.min(30000, 1000 * 2 ** attempt));
+    }
+  }
+}
+
+/* Gửi các file chưa có kết quả. res: Map change -> {sha} | {err} | {dropped}.
+   Lỗi của TỪNG file được ghi vào res (không làm hỏng cả lượt); chỉ lỗi token/quyền mới ném ra. */
+async function uploadBlobs(all, res) {
+  const list = all.filter(c => { const r = res.get(c); return !(r && (r.sha || r.dropped)); });
+  list.forEach(c => res.delete(c));
+  if (!list.length) return;
+  const n = list.length, total = list.reduce((s, c) => s + c.file.size, 0);
+  const frac = new Array(n).fill(0);
+  const order = list.map((_, i) => i).sort((a, b) => list[b].file.size - list[a].file.size);   // file lớn gửi trước
+  let next = 0, running = 0, inflight = 0, done = 0, failed = null, limit = UP_PARALLEL, lastShow = 0;
+  const t0 = Date.now();
+  const show = force => {
+    const now = Date.now();
+    if (!force && now - lastShow < 250) return; lastShow = now;
+    const sent = list.reduce((s, c, i) => s + c.file.size * frac[i], 0);
+    const pct = total ? Math.min(100, Math.floor(sent * 100 / total)) : 100;
+    const sec = (now - t0) / 1000, speed = sec > 1 ? sent / sec : 0;
+    const eta = speed > 0 ? Math.ceil((total - sent) / speed) : 0;
+    setBusy(`Đang tải lên ${done}/${n} file • ${pct}%` + (speed ? ` • ${(speed / 1048576).toFixed(1)} MB/s • còn ~${eta >= 60 ? Math.ceil(eta / 60) + " phút" : eta + " giây"}` : ""));
+  };
+  const worker = async () => {
+    while (!failed && next < n) {
+      const i = order[next], sz = list[i].file.size;
+      if (running >= limit || (running > 0 && inflight + sz > UP_INFLIGHT_BYTES)) { await sleep(80); continue; }
+      next++; running++; inflight += sz;
+      const c = list[i];
+      try {
+        if (isMedia(c.path) && c.taken === undefined) c.taken = await localTaken(c.file).catch(() => 0);   // ngày chụp/tạo đọc từ file gốc
+        const b = await createBlob(c.file, f => { frac[i] = f; show(false); }, () => { limit = Math.max(1, limit - 1); });
+        res.set(c, { sha: b.sha }); frac[i] = 1; done++; show(true);
+      } catch (e) {
+        if (e.fatal) failed = failed || e; else { res.set(c, { err: e }); frac[i] = 1; done++; }
+      }
+      finally { running--; inflight -= sz; }
+    }
+  };
+  show(true);
+  await Promise.all(Array.from({ length: Math.min(UP_PARALLEL, n) }, worker));
+  if (failed) throw failed;
+}
+
+/* ---------- đọc ngày chụp (EXIF) / ngày tạo video (mvhd) ---------- */
+const META = ".gallery-meta.json";                 // {v:1, t:{<sha blob>: ms}} — lưu trong repo để mọi thiết bị dùng chung
+const takenMap = new Map();                        // sha blob -> ms (0 = đã quét nhưng file không có ngày)
+let metaSha = null;
+const isMedia = p => IMG_EXT.includes(ext(p)) || VID_EXT.includes(ext(p));
+
+function parseTiff(u8, base, le) {
+  try {
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    const g16 = o => dv.getUint16(o, le), g32 = o => dv.getUint32(o, le);
+    const readIfd = off => { const n = g16(off), out = {}; for (let k = 0; k < n && k < 300; k++) { const e = off + 2 + k * 12; out[g16(e)] = { type: g16(e + 2), count: g32(e + 4), val: e + 8 }; } return out; };
+    const str = e => { if (!e || e.type !== 2 || e.count < 19) return ""; const o = e.count > 4 ? base + g32(e.val) : e.val; let s = ""; for (let i = 0; i < 19; i++) s += String.fromCharCode(dv.getUint8(o + i)); return s; };
+    const parse = s => { const m = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)$/.exec(s); return m && +m[1] > 1970 ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : 0; };
+    const i0 = readIfd(base + g32(base + 4));
+    let d = 0;
+    if (i0[0x8769]) { const i1 = readIfd(base + g32(i0[0x8769].val)); d = parse(str(i1[0x9003])) || parse(str(i1[0x9004])); }
+    return d || parse(str(i0[0x0132]));
+  } catch { return 0; }
+}
+function exifDate(u8) {                            // JPEG/HEIC/WebP/TIFF: tìm header TIFF rồi đọc DateTimeOriginal
+  for (let i = 0; i + 8 < u8.length; i++) {
+    const le = u8[i] === 0x49 && u8[i + 1] === 0x49 && u8[i + 2] === 0x2A && u8[i + 3] === 0;
+    const be = u8[i] === 0x4D && u8[i + 1] === 0x4D && u8[i + 2] === 0 && u8[i + 3] === 0x2A;
+    if (!le && !be) continue;
+    const r = parseTiff(u8, i, le);
+    if (r) return r;
+  }
+  return 0;
+}
+// read(start, len) -> Uint8Array ; đi qua các box cấp cao nhất để tìm moov rồi đọc mvhd (không cần tải cả video)
+async function videoCreated(read, size) {
+  let pos = 0;
+  for (let hops = 0; hops < 64 && pos + 8 <= size; hops++) {
+    const h = await read(pos, 16);
+    if (h.length < 8) return 0;
+    const dv = new DataView(h.buffer, h.byteOffset, h.byteLength);
+    let sz = dv.getUint32(0), hdr = 8;
+    const type = String.fromCharCode(h[4], h[5], h[6], h[7]);
+    if (sz === 1) { if (h.length < 16) return 0; sz = Number(dv.getBigUint64(8)); hdr = 16; } else if (sz === 0) sz = size - pos;
+    if (sz < hdr) return 0;
+    if (type === "moov") {
+      const b = await read(pos + hdr, Math.min(sz - hdr, 256));
+      for (let i = 0; i + 16 < b.length && i < 64; i++) {
+        if (b[i] === 0x6d && b[i + 1] === 0x76 && b[i + 2] === 0x68 && b[i + 3] === 0x64) {   // "mvhd"
+          const d = new DataView(b.buffer, b.byteOffset, b.byteLength), v = b[i + 4];
+          const secs = v === 1 ? Number(d.getBigUint64(i + 8)) : d.getUint32(i + 8);
+          const unix = secs - 2082844800;                                                      // 1904 -> 1970
+          return unix > 0 ? unix * 1000 : 0;
+        }
+      }
+      return 0;
+    }
+    pos += sz;
+  }
+  return 0;
+}
+async function localTaken(file) {
+  const rd = (s, l) => file.slice(s, s + l).arrayBuffer().then(b => new Uint8Array(b));
+  if (VID_EXT.includes(ext(file.name))) return videoCreated(rd, file.size);
+  return exifDate(await rd(0, ["heic", "heif"].includes(ext(file.name)) ? 1048576 : 131072));
+}
+async function remoteTaken(it) {
+  if (!it.size) return 0;
+  const url = await downloadUrlOf(it);
+  const rd = (s, l) => fetchRange(url, s, Math.min(it.size, s + l) - 1).then(b => new Uint8Array(b));
+  if (it.video) return videoCreated(rd, it.size);
+  return exifDate(await rd(0, 131072));
+}
+
+async function loadMeta() {
+  const b = blobMap.get(META);
+  if (!b || b.sha === metaSha) return;
+  try {
+    const j = JSON.parse(await (await rawBlob({ path: META })).text());
+    Object.entries(j.t || {}).forEach(([k, v]) => takenMap.set(k, +v || 0));
+    metaSha = b.sha;
+  } catch (e) { console.warn("Không đọc được " + META, e.message); }
+}
+function metaFile() {                              // chỉ giữ sha còn tồn tại trong repo (+ blob mới) để file không phình mãi
+  const live = new Set(allBlobs.map(b => b.sha)), t = {};
+  takenMap.forEach((v, k) => { if (live.has(k) || newShas.has(k)) t[k] = v; });
+  return new File([JSON.stringify({ v: 1, t })], META, { type: "application/json" });
+}
+const newShas = new Set();
+function applyTaken() { items.forEach(i => { i.taken = takenMap.get(i.sha) || 0; }); }
+
+/* ---------- bảng file lỗi: xem lại, thử lại, loại bỏ ---------- */
+function failurePanel(ups, res) {
+  return new Promise(resolve => {
+    const box = $("failbox"), list = $("failList");
+    let working = false; const urls = [];
+    const failedNow = () => ups.filter(c => res.get(c) && res.get(c).err);
+    const close = ok => { urls.forEach(u => URL.revokeObjectURL(u)); list.innerHTML = ""; box.hidden = true; resolve(ok); };
+    const short = e => (e.message.split("\n").find(l => l.startsWith("[HTTP")) || e.message.split("\n")[0] || "Lỗi không rõ");
+    const retry = async cs => {
+      if (working) return; working = true; draw();
+      try { await uploadBlobs(cs, res); } catch (e) { cs.forEach(c => res.set(c, { err: e })); }
+      working = false; draw();
+    };
+    const drop = cs => { cs.forEach(c => res.set(c, { dropped: true })); draw(); };
+    function draw() {
+      const bad = failedNow();
+      if (!bad.length && !working) return close(true);
+      $("failTitle").textContent = `${bad.length} file tải lên bị lỗi` + (working ? " — đang thử lại..." : "");
+      list.innerHTML = "";
+      bad.forEach(c => {
+        const row = document.createElement("div"); row.className = "frow";
+        const pv = document.createElement("div"); pv.className = "fprev";
+        const u = URL.createObjectURL(c.file); urls.push(u);
+        const el = VID_EXT.includes(ext(c.path)) ? Object.assign(document.createElement("video"), { src: u, controls: true, muted: true, preload: "metadata", playsInline: true })
+                 : IMG_EXT.includes(ext(c.path)) ? Object.assign(document.createElement("img"), { src: u, alt: "" }) : null;
+        if (el) { el.onerror = () => { pv.textContent = "Không xem trước được"; }; pv.appendChild(el); } else pv.textContent = "📄";
+        const info = document.createElement("div"); info.className = "finfo";
+        const nm = document.createElement("b"); nm.textContent = c.path;
+        const sz = document.createElement("div"); sz.textContent = fmtSize(c.file.size) + (c.file.type ? " • " + c.file.type : "");
+        const er = document.createElement("div"); er.className = "ferr"; er.textContent = short(res.get(c).err); er.title = res.get(c).err.message;
+        const bt = document.createElement("div"); bt.className = "fbtn";
+        const b1 = document.createElement("button"); b1.className = "btn sm"; b1.textContent = "↻ Thử lại"; b1.disabled = working; b1.onclick = () => retry([c]);
+        const b2 = document.createElement("button"); b2.className = "btn sm ghost"; b2.textContent = "✕ Loại bỏ"; b2.disabled = working; b2.onclick = () => drop([c]);
+        bt.append(b1, b2); info.append(nm, sz, er, bt); row.append(pv, info); list.appendChild(row);
+      });
+      $("failRetryAll").disabled = $("failDropAll").disabled = working;
+    }
+    $("failRetryAll").onclick = () => retry(failedNow());
+    $("failDropAll").onclick = () => drop(failedNow());
+    $("failCancel").onclick = () => { if (!working) close(false); };
+    box.hidden = false; draw();
+  });
+}
+function normPath(p) {
+  const parts = p.split("/").map(s => s.trim()).filter(Boolean);
+  if (parts.some(s => s === "." || s === ".." || s.toLowerCase() === ".git")) throw new Error("Đường dẫn không hợp lệ: " + p);
+  return parts.join("/");
+}
+
+/* changes: {path, file} tải lên | {path, sha, mode} thêm bản sao blob có sẵn | {path, del:true} xoá */
+async function commitChanges(changes, message) {
+  if (!session.branch) throw new Error("Không xác định được branch. Hãy điền tên branch ở màn hình đăng nhập.");
+  const base = repoBase(), branchPath = encPath(session.branch);
+  // 1) gửi các file song song (việc chậm nhất) — chưa đụng tới branch
+  let ups = changes.filter(c => c.file);
+  const res = new Map();
+  await uploadBlobs(ups, res);
+  if (ups.some(c => res.get(c) && res.get(c).err)) {           // có file lỗi -> cho xem lại / thử lại / loại bỏ
+    setBusy("");
+    if (!await failurePanel(ups, res)) { const e = new Error("Đã huỷ tải lên."); e.cancelled = true; throw e; }
+  }
+  const skipped = ups.filter(c => !(res.get(c) && res.get(c).sha));
+  changes = changes.filter(c => !c.file || (res.get(c) && res.get(c).sha));
+  ups = ups.filter(c => !skipped.includes(c));
+  if (!changes.length) { const e = new Error("Không còn file nào để tải lên."); e.cancelled = true; throw e; }
+  const shaOf = new Map(ups.map(c => [c, res.get(c).sha]));
+
+  // ngày chụp/tạo của các file vừa tải lên -> ghi vào .gallery-meta.json trong CÙNG commit
+  const tk = ups.filter(c => c.taken !== undefined && c.path !== META);
+  if (tk.length) {
+    try {
+      setBusy("Đang ghi ngày chụp...");
+      await loadMeta();
+      tk.forEach(c => { const s = shaOf.get(c); takenMap.set(s, c.taken || 0); newShas.add(s); });
+      const mf = metaFile(), mb = await createBlob(mf, () => {}, () => {});
+      changes.push({ path: META, file: mf }); ups.push(changes[changes.length - 1]); shaOf.set(changes[changes.length - 1], mb.sha);
+    } catch (e) { console.warn("Bỏ qua ghi ngày chụp:", e.message); }
+  }
+
+  // 2) lấy trạng thái branch mới nhất rồi tạo 1 commit duy nhất
+  setBusy("Đang tạo commit...");
+  const ref = await (await gh(`${base}/git/ref/heads/${branchPath}`)).json();
+  const parentSha = ref.object.sha;
+  const parent = await (await gh(`${base}/git/commits/${parentSha}`)).json();
+  const entries = changes.map(c =>
+    c.del ? { path: c.path, mode: "100644", type: "blob", sha: null }
+    : c.file ? { path: c.path, mode: "100644", type: "blob", sha: shaOf.get(c) }
+    : { path: c.path, mode: c.mode || "100644", type: "blob", sha: c.sha });
+  const tree = await (await gh(`${base}/git/trees`, { method: "POST", json: { base_tree: parent.tree.sha, tree: entries } })).json();
+  const commit = await (await gh(`${base}/git/commits`, { method: "POST", json: { message, tree: tree.sha, parents: [parentSha] } })).json();
+  await gh(`${base}/git/refs/heads/${branchPath}`, { method: "PATCH", json: { sha: commit.sha } });
+
+  changes.forEach(c => dropCache(c.path));
+  selected.clear(); updateBar();
+  setBusy("Đang tải lại danh sách...");
+  await loadTree(tree.sha);
+
+  // kiểm tra dung lượng trên repo == dung lượng file gốc (đảm bảo không bị thay đổi byte nào)
+  const bad = ups.filter(c => blobMap.has(c.path) && blobMap.get(c.path).size !== c.file.size);
+  if (bad.length) alert("Cảnh báo: dung lượng trên repo khác file gốc ở:\n" + bad.slice(0, 8).map(c => c.path).join("\n"));
+  return skipped;                                    // các file đã bị loại bỏ vì lỗi
+}
+
+const curDir = () => { const v = $("folder").value; return v === "*" ? "" : v; };
+
+/* --- tải lên --- */
+async function uploadFiles(files, useRelative) {
+  files = [...files].filter(f => !(useRelative && /(^|\/)(\.DS_Store|Thumbs\.db)$/i.test(f.webkitRelativePath)));
+  if (!files.length) return;
+  const tooBig = files.filter(f => f.size > MAX_FILE);
+  if (tooBig.length) alert(`Bỏ qua ${tooBig.length} file lớn hơn 100 MB (giới hạn của GitHub):\n` + tooBig.map(f => f.name).join("\n"));
+  files = files.filter(f => f.size <= MAX_FILE);
+  if (!files.length) return;
+  const dir = curDir();
+  const changes = files.map(f => {
+    const rel = useRelative && f.webkitRelativePath ? f.webkitRelativePath : f.name;
+    return { path: normPath((dir ? dir + "/" : "") + rel), file: f };
+  });
+  const dup = changes.filter(c => blobMap.has(c.path));
+  if (dup.length && !confirm(`${dup.length} file đã tồn tại và sẽ bị GHI ĐÈ:\n${dup.slice(0, 8).map(c => c.path).join("\n")}${dup.length > 8 ? "\n..." : ""}\n\nTiếp tục?`)) return;
+  const total = files.reduce((s, f) => s + f.size, 0);
+  if (!confirm(`Tải lên ${files.length} file (${fmtSize(total)}) vào "${dir || "thư mục gốc"}"?`)) return;
+  const skipped = await commitChanges(changes, `Upload ${files.length} file qua Gallery`);
+  if (skipped && skipped.length) setTimeout(() => alert(`Đã loại bỏ ${skipped.length} file lỗi, CHƯA được tải lên:\n` + skipped.slice(0, 15).map(c => c.path).join("\n") + (skipped.length > 15 ? "\n..." : "") + "\n\nBấm \"Tải file lên\" và chọn lại các file này để đăng lại."), 50);
+}
+$("btnUpload").onclick = () => !busy && $("fileIn").click();
+$("btnUploadDir").onclick = () => !busy && $("dirIn").click();
+$("fileIn").onchange = action(async () => { const f = $("fileIn").files; try { await uploadFiles(f, false); } finally { $("fileIn").value = ""; } });
+$("dirIn").onchange = action(async () => { const f = $("dirIn").files; try { await uploadFiles(f, true); } finally { $("dirIn").value = ""; } });
+
+/* --- thư mục mới (git không có thư mục rỗng nên tạo file .gitkeep) --- */
+$("btnNewDir").onclick = action(async () => {
+  const dir = curDir();
+  const name = prompt(`Tên thư mục mới${dir ? ' (bên trong "' + dir + '")' : ""}:`);
+  if (name === null) return;
+  const p = normPath((dir ? dir + "/" : "") + name);
+  if (!p) return;
+  if (allDirs.includes(p) || blobMap.has(p)) { alert("Đã tồn tại: " + p); return; }
+  await commitChanges([{ path: p + "/.gitkeep", file: new File([""], ".gitkeep") }], `Tạo thư mục ${p}`);
+  $("folder").value = p; render();
+});
+
+/* --- tải về: 1 file tải trực tiếp, nhiều file gói thành .zip (tự ghi, không cần thư viện) --- */
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+
+async function buildZip(entries /* [{name, blob}] */) {
+  const enc = new TextEncoder(), parts = [], central = [];
+  const d = new Date();
+  const dosTime = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  const dosDate = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  let offset = 0;
+  for (const e of entries) {
+    const name = enc.encode(e.name), size = e.blob.size;
+    const crc = crc32(new Uint8Array(await e.blob.arrayBuffer()));
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, dosTime, true); lh.setUint16(12, dosDate, true); lh.setUint32(14, crc, true);
+    lh.setUint32(18, size, true); lh.setUint32(22, size, true); lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+    parts.push(lh.buffer, name, e.blob);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+    ch.setUint16(12, dosTime, true); ch.setUint16(14, dosDate, true); ch.setUint32(16, crc, true);
+    ch.setUint32(20, size, true); ch.setUint32(24, size, true); ch.setUint16(28, name.length, true);
+    ch.setUint32(42, offset, true);
+    central.push(ch.buffer, name);
+    offset += 30 + name.length + size;
+  }
+  const cdSize = central.reduce((s, p) => s + (p.byteLength ?? p.size), 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, end.buffer], { type: "application/zip" });
+}
+
+function saveBlob(blob, filename) {
+  const u = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = u; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 60000);
+}
+
+async function downloadPaths(paths, zipName, stripPrefix = "") {
+  if (!paths.length) { alert("Không có file nào để tải."); return; }
+  if (paths.length === 1) {
+    setBusy("Đang tải " + baseName(paths[0]) + "...");
+    saveBlob(await rawBlob({ path: paths[0] }), baseName(paths[0]));
+    return;
+  }
+  const total = paths.reduce((s, p) => s + (blobMap.get(p)?.size || 0), 0);
+  if (total > 300 * 1048576 && !confirm(`Tổng dung lượng ${fmtSize(total)} khá lớn, có thể làm trình duyệt/điện thoại hết bộ nhớ. Vẫn tải?`)) return;
+  const entries = new Array(paths.length);
+  let next = 0, done = 0;
+  const worker = async () => {
+    while (next < paths.length) {
+      const i = next++, p = paths[i];
+      entries[i] = { name: stripPrefix && p.startsWith(stripPrefix) ? p.slice(stripPrefix.length) : p, blob: await rawBlob({ path: p }) };
+      setBusy(`Đang tải về ${++done}/${paths.length}...`);
+    }
+  };
+  setBusy(`Đang tải về 0/${paths.length}...`);
+  await Promise.all(Array.from({ length: Math.min(4, paths.length) }, worker));
+  setBusy("Đang nén .zip...");
+  saveBlob(await buildZip(entries), zipName);
+}
+const zipLabel = () => (curDir() ? baseName(curDir()) : session.repo) + ".zip";
+$("btnDown").onclick = action(async () => {
+  const paths = [...selected];
+  if (!paths.length) { alert("Chưa chọn file nào."); return; }
+  await downloadPaths(paths, zipLabel(), curDir() ? curDir() + "/" : "");
+});
+$("btnDownAll").onclick = action(async () => {
+  const paths = visible.map(i => i.path);
+  if (!paths.length) { alert("Không có ảnh/video nào đang hiển thị."); return; }
+  const total = visible.reduce((s, i) => s + (i.size || 0), 0);
+  if (paths.length > 1 && !confirm(`Tải về ${paths.length} file (${fmtSize(total)}) dưới dạng .zip?`)) return;
+  await downloadPaths(paths, zipLabel(), curDir() ? curDir() + "/" : "");
+});
+
+/* --- xoá file đã chọn --- */
+$("btnDel").onclick = action(async () => {
+  const paths = [...selected];
+  if (!paths.length) { alert("Chưa chọn file nào."); return; }
+  if (!confirm(`XOÁ ${paths.length} file khỏi repo?\n\n${paths.slice(0, 8).join("\n")}${paths.length > 8 ? "\n..." : ""}\n\nFile vẫn nằm trong lịch sử commit nhưng sẽ biến mất khỏi nhánh hiện tại.`)) return;
+  await commitChanges(paths.map(path => ({ path, del: true })), `Xoá ${paths.length} file qua Gallery`);
+});
+
+/* --- đổi tên / di chuyển file đã chọn --- */
+const moveOf = (oldP, newP) => [
+  { path: newP, sha: blobMap.get(oldP).sha, mode: blobMap.get(oldP).mode },
+  { path: oldP, del: true }
+];
+$("btnMove").onclick = action(async () => {
+  const paths = [...selected];
+  if (!paths.length) { alert("Chưa chọn file nào."); return; }
+  let changes = [];
+  if (paths.length === 1) {
+    const old = paths[0];
+    const inp = prompt("Đường dẫn mới (gồm cả tên file; thêm 'thư mục/' phía trước để di chuyển):", old);
+    if (inp === null) return;
+    const np = normPath(inp);
+    if (!np || np === old) return;
+    if (blobMap.has(np) || allDirs.includes(np)) { alert("Đã tồn tại: " + np); return; }
+    changes = moveOf(old, np);
+  } else {
+    const inp = prompt(`Chuyển ${paths.length} file tới thư mục (để trống = thư mục gốc):`, curDir());
+    if (inp === null) return;
+    const dest = normPath(inp), used = new Set();
+    for (const old of paths) {
+      const np = (dest ? dest + "/" : "") + baseName(old);
+      if (np === old) continue;
+      if (blobMap.has(np) || used.has(np)) { alert("Trùng tên, không thể chuyển: " + np); return; }
+      used.add(np); changes.push(...moveOf(old, np));
+    }
+    if (!changes.length) return;
+  }
+  await commitChanges(changes, `Di chuyển/đổi tên ${changes.length / 2} file qua Gallery`);
+});
+
+/* --- đổi tên / xoá thư mục --- */
+$("btnRenDir").onclick = action(async () => {
+  const old = $("folder").value;
+  const inp = prompt("Đường dẫn thư mục mới:", old);
+  if (inp === null) return;
+  const nw = normPath(inp);
+  if (!nw || nw === old) return;
+  if (nw.startsWith(old + "/")) { alert("Không thể chuyển thư mục vào chính nó."); return; }
+  if (allDirs.includes(nw) || blobMap.has(nw)) { alert("Đã tồn tại: " + nw); return; }
+  const files = allBlobs.filter(b => b.path.startsWith(old + "/"));
+  if (!files.length) { alert("Thư mục không có file."); return; }
+  if (!confirm(`Đổi tên "${old}" → "${nw}" (${files.length} file)?`)) return;
+  const changes = [];
+  files.forEach(b => changes.push({ path: nw + b.path.slice(old.length), sha: b.sha, mode: b.mode }, { path: b.path, del: true }));
+  await commitChanges(changes, `Đổi tên thư mục ${old} -> ${nw}`);
+  $("folder").value = nw; render();
+});
+// xoá cả thư mục (mọi file + thư mục con bên trong) bằng 1 commit
+const deleteDir = dir => action(async () => {
+  const files = allBlobs.filter(b => b.path.startsWith(dir + "/"));
+  if (!files.length) { alert("Thư mục không có file nào."); return; }
+  const subs = allDirs.filter(d => d.startsWith(dir + "/")).length;
+  if (!confirm(`XOÁ thư mục "${dir}" cùng ${files.length} file` + (subs ? ` và ${subs} thư mục con` : "") + ` bên trong?\n\nFile vẫn nằm trong lịch sử commit nhưng sẽ biến mất khỏi nhánh hiện tại.`)) return;
+  const cur = $("folder").value;
+  const inside = cur === dir || cur.startsWith(dir + "/");
+  await commitChanges(files.map(b => ({ path: b.path, del: true })), `Xoá thư mục ${dir}`);
+  if (inside) setFolder(dirOf(dir));                      // đang đứng trong thư mục vừa xoá -> về thư mục cha
+})();
+$("btnDelDir").onclick = () => deleteDir($("folder").value);
+
+/* ---------- lightbox ---------- */
+async function openBox(i) {
+  current = (i + visible.length) % visible.length;
+  const it = visible[current], my = current;
+  $("lightbox").classList.add("open");
+  const cap = $("caption");
+  cap.textContent = `${it.path} (${current + 1}/${visible.length})${it.size ? " • " + fmtSize(it.size) : ""}`;
+  const cd = document.createElement("div"); cd.id = "capDate"; cap.appendChild(cd);
+  setCapDate(it);
+  const m = $("media");
+  const tu = !it.video && thumbMem.get(thumbKey(it));       // hiện ngay hình thu nhỏ (mờ) trong lúc chờ ảnh gốc
+  if (tu) { m.innerHTML = ""; const t = document.createElement("img"); t.src = tu; t.style.filter = "blur(2px)"; t.style.minWidth = "40vw"; m.appendChild(t); }
+  else m.innerHTML = "";
+  const wait = document.createElement("span");
+  wait.style.color = "#ccc"; wait.textContent = "Đang tải...";
+  if (!tu) m.appendChild(wait);
+  progressFn.set(it.path, (a, b) => { wait.textContent = `Đang tải ${fmtSize(a)}` + (b ? ` / ${fmtSize(b)} (${Math.min(100, Math.floor(a * 100 / b))}%)` : ""); });
+  try {
+    const url = await getFullUrl(it);
+    progressFn.delete(it.path);
+    if (my !== current) return;                // người dùng đã chuyển sang ảnh khác
+    m.innerHTML = "";
+    const el = document.createElement(it.video ? "video" : "img");
+    if (it.video) {
+      // thuộc tính cần cho điện thoại: phát ngay trong khung (iOS không bật toàn màn hình), có thanh điều khiển
+      el.controls = true; el.playsInline = true; el.preload = "auto";
+      el.setAttribute("playsinline", ""); el.setAttribute("webkit-playsinline", "");
+      el.onerror = () => { m.innerHTML = "<div style='color:#ffb4b4;max-width:80vw;text-align:center'>Trình duyệt không phát được video này (thường do codec HEVC/H.265 trên máy không hỗ trợ). Bấm “Tải về” rồi xem bằng ứng dụng khác.</div>"; };
+    }
+    el.src = url;
+    m.appendChild(el);
+    if (it.video) { const pr = el.play(); if (pr && pr.catch) pr.catch(() => {}); }   // nếu trình duyệt chặn tự phát thì bấm ▶
+    const a = document.createElement("a");
+    a.href = url; a.download = baseName(it.path); a.textContent = "⬇ Tải về";
+    cap.appendChild(a);
+    const nx = visible[(my + 1) % visible.length];   // tải trước ảnh kế tiếp
+    if (nx && nx !== it && !nx.video && (nx.size || 0) < 8 * 1024 * 1024) getFullUrl(nx).catch(() => {});
+  } catch (ex) { progressFn.delete(it.path); if (my !== current) return; m.textContent = "Lỗi: " + ex.message; m.style.color = "#ffb4b4"; }
+}
+function closeBox() {
+  $("lightbox").classList.remove("open"); $("media").innerHTML = "";
+  if (pendingRender) { pendingRender = false; render(); }
+}
+
+/* --- lọc loại + sắp xếp (nhớ lựa chọn trên máy này) --- */
+try {
+  const p = JSON.parse(localStorage.getItem("gh_gallery_prefs") || "{}");
+  if ([...$("sort").options].some(o => o.value === p.sort)) $("sort").value = p.sort;
+  if ([...$("kind").options].some(o => o.value === p.kind)) $("kind").value = p.kind;
+} catch {}
+const savePrefs = () => { try { localStorage.setItem("gh_gallery_prefs", JSON.stringify({ sort: $("sort").value, kind: $("kind").value })); } catch {} render(); };
+$("sort").onchange = savePrefs;
+$("kind").onchange = savePrefs;
+
+/* --- quét ngày chụp/tạo của file chưa có, rồi lưu vào .gallery-meta.json (1 commit) --- */
+$("btnScan").onclick = action(async () => {
+  await loadMeta();
+  const todo = items.filter(i => !takenMap.has(i.sha));
+  if (!todo.length) { alert("Mọi ảnh/video đều đã có ngày chụp/tạo."); return; }
+  if (!confirm(`Đọc ngày chụp/tạo của ${todo.length} file chưa có?\nChỉ đọc vài chục KB đầu mỗi file (không tải cả file), kết quả lưu vào ${META} trong repo.`)) return;
+  let next = 0, done = 0, fail = 0;
+  const worker = async () => {
+    while (next < todo.length) {
+      const it = todo[next++];
+      try { takenMap.set(it.sha, await remoteTaken(it) || 0); newShas.add(it.sha); } catch (e) { fail++; console.warn("Quét lỗi", it.path, e.message); }
+      setBusy(`Đang quét ngày chụp ${++done}/${todo.length}...`);
+    }
+  };
+  setBusy(`Đang quét ngày chụp 0/${todo.length}...`);
+  await Promise.all(Array.from({ length: Math.min(4, todo.length) }, worker));
+  applyTaken(); render();
+  const found = todo.filter(i => takenMap.get(i.sha) > 0).length;
+  try {
+    await commitChanges([{ path: META, file: metaFile() }], "Cập nhật ngày chụp/tạo qua Gallery");
+    alert(`Đã đọc ngày của ${found}/${todo.length} file` + (fail ? ` (${fail} file lỗi, chạy lại để quét tiếp)` : "") + ".\nFile không có EXIF (ảnh chụp màn hình, ảnh đã qua ứng dụng xử lý...) sẽ dùng ngày commit.");
+  } catch (e) {
+    if (e.cancelled) throw e;
+    alert(`Đã đọc ${found}/${todo.length} file nhưng chưa lưu được vào repo (${e.message.split("\n")[0]}). Kết quả chỉ dùng tạm đến khi tải lại trang.`);
+  }
+});
+
+$("search").oninput = render;
+$("folder").onchange = render;
+$("close").onclick = closeBox;
+$("prev").onclick = e => { e.stopPropagation(); openBox(current - 1); };
+$("next").onclick = e => { e.stopPropagation(); openBox(current + 1); };
+let touchX = null;
+$("lightbox").addEventListener("touchstart", e => {
+  // kéo thanh tua video không được tính là vuốt chuyển ảnh
+  touchX = e.touches.length === 1 && !(e.target.closest && e.target.closest("video")) ? e.touches[0].clientX : null;
+}, { passive: true });
+$("lightbox").addEventListener("touchend", e => {
+  if (touchX === null) return;
+  const dx = e.changedTouches[0].clientX - touchX; touchX = null;
+  if (Math.abs(dx) > 60) openBox(current + (dx < 0 ? 1 : -1));
+}, { passive: true });
+$("lightbox").onclick = e => { if (e.target.id === "lightbox") closeBox(); };
+document.addEventListener("keydown", e => {
+  if (!$("lightbox").classList.contains("open")) return;
+  if (e.key === "Escape") closeBox();
+  if (e.key === "ArrowLeft") openBox(current - 1);
+  if (e.key === "ArrowRight") openBox(current + 1);
+});
+
+/* ---------- tự đăng nhập lại nếu đã lưu ---------- */
+(async () => {
+  const saved = loadSaved();
+  if (saved && saved.token && saved.repoFull) {
+    $("repoIn").value = saved.repoFull; $("branchIn").value = saved.branch || "";
+    session = { token: saved.token, repoFull: saved.repoFull, branch: saved.branch };
+    persist = !!localStorage.getItem("gh_gallery");
+    try { await start(); } catch (ex) { session = null; $("err").textContent = ex.message; }
+  }
+})();
+</script>
+</body>
+</html>
